@@ -1,12 +1,30 @@
-import { spawn } from "node:child_process";
+import { spawn, execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { review } from "./review.js";
 import { realpath, stat } from "node:fs/promises";
-import { isAbsolute } from "node:path";
+import { basename, isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
 
 const serverPath = fileURLToPath(
   new URL("../python/server.py", import.meta.url),
 );
+const invoke = promisify(execFile);
+const pythonArgs = ["-E", "-B", "-X", "utf8", serverPath];
+function validatePython(python) {
+  if (
+    typeof python !== "string" ||
+    python.length > 4096 ||
+    /[\x00-\x1f]/.test(python) ||
+    (!isAbsolute(python) && basename(python) !== python) ||
+    !/^(?:python(?:\d+(?:\.\d+)?)?t?|py|pypy3?)(?:\.exe)?$/i.test(
+      basename(python),
+    )
+  )
+    throw new Error(
+      "Cannot start Python. Use python, python3, py or an absolute Python interpreter path without arguments.",
+    );
+}
 
 export class MonitorManager {
   constructor(config = {}) {
@@ -28,10 +46,83 @@ export class MonitorManager {
       if (operation === "start") return this.start(args);
       if (operation === "status") return this.status();
       if (operation === "stop") return this.stop();
+      if (operation === "check") return this.check(args);
+      if (["runs", "metrics", "analyze"].includes(operation))
+        return this.review(operation, args);
       throw new Error("Use start, status or stop.");
     });
     this.queue = task.catch(() => {});
     return task;
+  }
+
+  async check(args) {
+    const python = args.python ?? this.config.python;
+    const logdir = args.logdir ?? this.config.logdir;
+    validatePython(python);
+    if (
+      logdir &&
+      (typeof logdir !== "string" ||
+        !isAbsolute(logdir) ||
+        logdir.includes("\0") ||
+        logdir.length > 4096)
+    )
+      throw new Error(
+        "Use an absolute log directory. / 请使用日志目录的绝对路径。",
+      );
+    try {
+      const { stdout } = await invoke(
+        python,
+        [...pythonArgs, "--check", ...(logdir ? ["--logdir", logdir] : [])],
+        {
+          windowsHide: true,
+          shell: false,
+          timeout: Math.min(20000, this.config.startupTimeoutMs),
+          maxBuffer: 16384,
+        },
+      );
+      const info = JSON.parse(stdout.trim().split(/\r?\n/).at(-1));
+      return {
+        ...info,
+        ready: Boolean(
+          info.supported &&
+            info.tensorboard &&
+            ["events", "empty"].includes(info.directory),
+        ),
+      };
+    } catch (error) {
+      return {
+        ready: false,
+        python: null,
+        tensorboard: null,
+        directory: "unchecked",
+        error: error.killed
+          ? "timeout"
+          : error.code === "ENOENT"
+            ? "pythonMissing"
+            : "pythonFailed",
+      };
+    }
+  }
+
+  async review(action, args) {
+    const record = this.current;
+    if (!record?.url || (await this.status()).state !== "running")
+      throw new Error("Start a local dashboard first. / 请先启动本地看板。");
+    return review(action, args, async (route) => {
+      const response = await fetch(record.url + route, {
+        signal: AbortSignal.timeout(15000),
+        redirect: "error",
+      });
+      if (
+        !response.ok ||
+        this.current !== record ||
+        response.headers.get("X-Training-Lens-Instance") !== record.instance
+      )
+        throw new Error(
+          "Run unavailable. Refresh the list of runs and metrics.",
+        );
+      return response.json();
+    });
   }
 
   async start(args) {
@@ -44,8 +135,7 @@ export class MonitorManager {
     if (!(await stat(root)).isDirectory())
       throw new Error("The log path must be a directory.");
     const python = args.python || this.config.python;
-    if (typeof python !== "string" || !python.trim() || python.includes("\0"))
-      throw new Error("Specify a Python executable, without shell arguments.");
+    validatePython(python);
     const port = args.port ?? this.config.port;
     if (!Number.isInteger(port) || port < 0 || port > 65535)
       throw new Error("Port must be 0 (automatic) or 1–65535.");
@@ -64,7 +154,7 @@ export class MonitorManager {
     const child = spawn(
       python,
       [
-        serverPath,
+        ...pythonArgs,
         "--logdir",
         root,
         "--port",
@@ -177,6 +267,7 @@ export class MonitorManager {
     if (!record?.url) return { state: "stopped", service: "training-lens" };
     try {
       const response = await fetch(`${record.url}/api/health`, {
+        redirect: "error",
         signal: AbortSignal.timeout(3000),
       });
       const health = await response.json();

@@ -1,95 +1,100 @@
 # Training Lens · 训练视窗
 
-A local, read-only training dashboard for **DeepSeek Harness (DSH)**. Turn existing TensorBoard scalar logs into a focused view of progress and trends, without changing your trainer.
+[简体中文](README.zh-CN.md) · [Community listing](https://dshopen.org/zh/plugins/dsh-training-lens/) · [Changelog](CHANGELOG.md)
 
-[简体中文](README.zh-CN.md) · [DSH plugin documentation](https://deepseek-harness.github.io/deepseek-harness/en/develop/basic/publish)
+Compare training and validation curves **inside DeepSeek Harness (DSH)**. Point the dashboard at existing TensorBoard events. It reads recorded scalars locally, with no changes to your training code or separate TensorBoard web server.
 
-![Training Lens with synthetic demonstration scalars](docs/preview.jpg)
+![Training loss fell. Did validation loss? Synthetic curves on independent scales.](docs/cover.en.png)
 
-Screenshot uses generated demonstration data, not a training result.
+**Upgrading from 0.1.0?** Stop the old dashboard and keep a copy of your Python and log directory settings. In the same DSH profile, refresh **Plugins → Installed**, open **Training Lens**, check versions, and confirm **Update to 0.3.0**. Restart if prompted and check the installed version. If you used a GitHub tarball, a Git tag or a local folder, switch to the npm package below.
 
-## Features
+## See it in 30 seconds
 
-- Choose any primary and secondary scalar: reward, validation loss, accuracy, learning rate, or a custom tag.
-- Scenario presets, searchable metric groups and up to six pinned cards keep evaluation, episode counts and losses visible together.
-- Explicit **higher / lower is better** selection. By default, show the observed range without declaring improvement.
-- Raw values, optional EMA smoothing, per-metric steps and expandable diagnostics.
-- Chinese / English UI, responsive layout, automatic refresh and run selection.
-- DSH tool starts, inspects and stops only its own dashboard. No trainer controls, telemetry or cloud upload.
-- Works even when the TensorBoard web server is not running. No browser extension, front-end build or CDN required.
+Open **Training Lens → Try the demo** from the DSH sidebar or plugin details. The five synthetic examples work without Python or a training directory.
 
-## Install
+1. In `SFT · run-03`, jump to step 8,000. Validation loss reached 0.318. The first higher observation was at step 8,500.
+2. At step 11,500 validation loss was 0.584. Training loss fell by 0.090 over those same steps. Move to step 12,000 and check which metric actually has a record.
+3. Choose **Compare** and add `SFT · run-02`. Try the reinforcement learning, training-only or NaN examples to see how the dashboard treats missing observations.
 
-Requires DSH **0.2.1-rc.2** (tested), Node 22+, and Python 3.10+ with TensorBoard. Compatibility outside the declared DSH 0.2 range is not assumed.
+A single increase is insufficient evidence of overfitting. An extreme says nothing about whether a checkpoint was saved.
 
-The currently published npm version is **0.1.0**. This development branch prepares **0.3.0**, including the launcher and scenario views described below; it has not yet been published to npm.
+## Install or update
 
-Install the current public version:
+**Desktop** — Add `dsh-training-lens` by package name in Plugins, or search Discover if you have the [community index](https://dshopen.org/index.json) enabled. Check that the offered version is 0.3.0. The standalone npm CLI cannot manage the desktop app's `desktop` profile.
+
+**DSH Web** — Run this command in the same profile as before. Restart `dsh web` and refresh the page. For other CLI profiles, replace `web` with the profile name.
 
 ```sh
-dsh plugin --profile desktop add dsh-training-lens@0.1.0
+dsh plugin --profile web add dsh-training-lens@0.3.0
 ```
 
-To preview this branch, install its prepared local package (plain JavaScript, no install-time build):
+[npm versions](https://www.npmjs.com/package/dsh-training-lens?activeTab=versions) · [GitHub downloads and release notes](https://github.com/GU143312/dsh-training-lens/releases)
+
+DSH versions with registry update support can offer updates to installations made by package name. You choose when to install. If no update appears, check the installation source, host compatibility and registry availability. Older hosts may need an upgrade. If the desktop app blocks duplicate installations, confirm the new version is available and back up your settings before removing the old copy and adding the npm package. Download standalone HTML and ZIP files again to update them.
+
+### Build from source
+
+The plugin requires Node 22+ and the host's own supported runtime. DSH 0.3.0-rc.2 requires Node `^24.22.3 || >=26.13.1`. We tested Node 24.24.0. Plugin and host versions are independent. The declared DSH host range is `>=0.2.1-rc.2 <0.3.0`. From the source root, run the following commands.
 
 ```sh
-dsh plugin --profile desktop add /absolute/path/to/dsh-training-lens-0.3.0.tgz
+npm ci --ignore-scripts
+npm run demo
+npm pack
 ```
 
-Reload the plugin and refresh the page, or restart DSH once when convenient. Use your own profile name in place of `desktop` if needed.
+Open `artifacts/Training-Lens-demo.html` for a self-contained demo. You can also replace the package spec in the Web command with the absolute path to the local tarball. Local file installs do not receive npm version checks.
 
-The Python helper uses your existing training environment. If TensorBoard is missing, install the optional Python dependencies **with that interpreter**, from a source checkout:
+## Connect TensorBoard
+
+1. Find a directory containing `events.out.tfevents.*`. To compare runs select their common parent. Training text, CSV files and checkpoints alone do not contain TensorBoard scalar events.
+2. Choose **Open my logs**. Enter the absolute directory and a trusted Python 3.10+ interpreter containing TensorBoard. Use a full executable path such as your environment's `.venv/bin/python` or `.venv\Scripts\python.exe`, or a name like `python`, `python3` or `py`, without arguments.
+3. **Check environment** checks the Python version, imports TensorBoard and checks directory access and event files. The directory scan inspects at most 10,000 entries and 16 levels. Finding files does not guarantee that scalar values have been written. **Start and view** checks before starting. An empty directory can receive future writes.
+4. If needed, use `python -m pip install -r requirements.txt` with the chosen interpreter. The plugin never installs Python dependencies.
+
+Standalone use from a source checkout is also supported.
 
 ```sh
-python -m pip install -r requirements.txt
+python python/server.py --check --logdir /absolute/path/to/runs
+python python/server.py --logdir /absolute/path/to/runs --port 6008
 ```
 
-The plugin never runs pip automatically. You can also install a downloaded GitHub Release `.tgz` with the same DSH `add` command.
+## Read the dashboard
 
-## Choose a focus for each run
+| Question | How to check |
+| --- | --- |
+| Where did the metric change? | Choose a primary metric under **View**. Set a recent window, for example 5,000 steps. Locate the extreme, use arrow keys to move among drawn records or enter a step to inspect original values. |
+| Are the curves comparable? | Common loss, reward and accuracy tags are paired by name. Confirm units and definitions. Use separate charts for different scales. |
+| Which run was higher at the same step? | Compare one tag in up to three runs. Every difference uses the last finite shared step with that baseline. The sign is current minus baseline. |
+| What should I monitor? | Use general, RL, fine-tuning, performance or custom presets. Search, filter and pin up to six metrics. Manual choices survive refreshes. Automatic choices can adopt late evaluation tags. |
+| Is anything missing? | In-page alerts flag stale logs, absent records, non-finite values or incompatible axes. Set a strictly above/below threshold for the primary metric's latest value. There are no background notifications or automatic training actions. |
+| Can I share the results? | Export Markdown, JSON or a high-resolution PNG. The report covers the selected range. Check run names and tags before sharing. |
 
-The metric list is populated from **the selected run's actual scalar events**, not a fixed list. A run with only counters may have five tags while another has evaluation rewards and network losses. The run summary shows scalar and evaluation-name counts. If evaluation tags are absent, the page suggests checking evaluation logging and other run directories; it never fills missing results with zero or merges separate runs.
+[See a PNG exported from the synthetic example](docs/preview.png)
 
-Select **General**, **Reinforcement learning**, **Supervised learning / Fine-tuning**, **Sampling & performance**, or **Custom**. Presets suggest existing tags by name. RL favors evaluation rewards, training rewards, total episodes, policy/value loss and throughput; supervised views favor validation loss and accuracy. These are editable suggestions, not a diagnosis of the training task. Improvement direction is always your choice, saved separately for each primary metric.
+## Conversation tool
 
-Use **Find metrics** to search tags such as `eval`, `episodes` or `loss`, filter by group, choose a main/secondary chart or pin up to six cards. Each card shows its own recorded step and freshness. Detailed statistics are expandable. Preset changes reset metric suggestions; **Custom** preserves your current selection, and **Reset to preset** restores automatic choices. Automatic choices can adopt evaluation tags logged later; a manually chosen main metric remains fixed.
+> Use training_lens to check and open my TensorBoard logs in [absolute directory] with [Python executable].
 
-Metric choices, pinned cards, smoothing and objectives are saved separately for each log root and run in browser local storage. Refreshing or switching runs preserves them at the **same browser origin**. A different host/port or cleared browser storage starts fresh; launcher settings are stored separately in the DSH profile. No preferences are written to training logs. Unknown/custom metric names remain searchable and selectable, even if name-based grouping does not recognize their semantics.
+> List the runs and tags. For [run], compare validation/loss with train/loss over the last 5,000 steps. When was the first higher validation value after the minimum? Cite the observed steps and any missing data.
 
-## One-click launcher and automatic startup
+> Compare validation/loss for [run] and [baseline] at their shared steps. Then stop the dashboard.
 
-Click **Training Lens** at the bottom of the DSH sidebar or on this plugin's detail page. Enter the absolute log directory and existing Python executable, then **Start and view**. The dashboard appears inside the panel with an **Open in new tab** link; no port lookup is needed. Reload the plugin and refresh the DSH page after upgrading from 0.1.0.
+| `training_lens` action | Inputs and behavior |
+| --- | --- |
+| `check` | Optional `python` and `logdir` overrides. No dashboard or installation. |
+| `start` | Use saved settings or supply `logdir`, `python` and optional `port`. Returns the local URL. |
+| `status`, `stop` | Inspect or stop only this plugin's dashboard. |
+| `runs` | List observed run IDs by descending latest event-file modification time. |
+| `metrics` | List tags for `run`. Specify the run explicitly when several exist. Lists return up to 25 items and accept the returned `nextOffset` as `offset`. |
+| `analyze` | Use `run`, optional `metric` and `windowSteps`. The default selects a recorded primary metric and, when recognized, its training/evaluation counterpart. With an explicit metric, add a comparable `secondary` tag or one other run ID as `baseline`. Use separate calls for both questions. |
 
-- **Manual** (default): start from the button or chat tool.
-- **When DSH starts**: saving starts the dashboard now; loading the plugin starts it again with the saved settings.
-- **When TensorBoard logs change**: inspect only the configured log tree every five seconds and start when an event file appears or changes. On first activation, events modified within the last 15 seconds also count. The trainer may create the directory later. Old historical logs alone do not trigger startup.
+Listing and analysis require the plugin's own running dashboard. Points are `[step, value]`. Shared points are `[step, primary, other]`. A zero-length request window means all observations. A positive window starts N axis units before the latest selected metric in the current run, inclusive of both endpoints. The baseline uses the same bounds. A missing comparison or observation is returned as `null`.
 
-**Stop dashboard** also pauses automatic startup for this plugin session. Save settings again to resume it. Log activity is not trainer process detection or proof of training health. The dashboard stays available after logging stops.
-
-Launcher settings are saved in `training-lens.settings.json` beside the profile's configuration, separately for each profile. They survive upgrades and override initial patch defaults; no training or package files are written. Hosts without a profile base URL keep settings in memory only. Automatic startup never opens a browser window by itself: use the sidebar button to view the dashboard. Remote DSH hosts show the actual URL and a port-forwarding instruction instead of embedding their loopback address in your browser. Only local HTTP loopback origins may frame the read-only dashboard.
-
-## Use in DSH
-
-Ask DSH:
-
-> Use training_lens to open my TensorBoard logs at `/absolute/path/to/runs`, using Python `/absolute/path/to/venv/bin/python`.
-
-On Windows, provide the training environment's `...\.venv\Scripts\python.exe`. The tool returns a local URL; open it to choose a run and metrics.
-
-Tool parameters:
-
-| Field | Meaning |
-|---|---|
-| `action` | `start`, `status`, or `stop` |
-| `logdir` | Absolute event directory or parent directory of runs |
-| `python` | Existing Python executable, not a shell command |
-| `port` | `0` chooses a free port; an occupied fixed port fails without stopping its owner |
-
-The process remains tied to the plugin instance. Disabling/reloading the plugin or closing DSH stops its dashboard. Stopping the dashboard leaves the training process and event files untouched. Only one dashboard is owned by a plugin instance; stop it before changing the root/interpreter.
+**Privacy.** The dashboard reads the selected log tree locally. The offline demo has no network access. Conversation prompts and tool results may go to your configured model provider. Analyses contain run names, tags and aggregate values. They omit raw series, absolute root paths and training configuration. Paths you type in chat are still part of the conversation. Use the dashboard alone for on-device review.
 
 ## Configuration
 
-Optional defaults in your profile's `cordis.patch.yml`:
+Optional defaults in the profile's `cordis.patch.yml` are shown below.
 
 ```yaml
 - id: training-lens
@@ -99,39 +104,20 @@ Optional defaults in your profile's `cordis.patch.yml`:
     port: 0
     staleSeconds: 120
     startupTimeoutMs: 60000
-    startMode: manual # manual | startup | activity
+    startMode: manual
 ```
 
-All runtime paths are provided by the user. No project-specific paths or datasets ship in the package.
-
-Standalone use from a source checkout:
-
-```sh
-python python/server.py --logdir /absolute/path/to/runs --port 6008
-```
+- `manual` starts on demand. `startup` starts on save and on plugin load. `activity` checks the selected directory every five seconds, including writes within the initial 15-second window. A future directory is allowed in activity mode.
+- Stop pauses automatic startup for this session. Saving settings re-arms it. Each plugin instance owns one monitor. Stop it before changing the interpreter, directory or port. Plugin disposal also closes the owned monitor.
+- Saved launcher settings live in the DSH profile's `training-lens.settings.json` and override initial configuration. View preferences, thresholds and pins are stored in the browser per origin, root and run. Changing the port changes the origin. Blocked storage falls back to page memory.
+- Port `0` selects a free loopback port. An occupied port fails without terminating its owner. Only loopback hosts are accepted. The dashboard has no separate authentication. For remote DSH use your own SSH or editor port forwarding. Avoid exposing it publicly.
 
 ## Interpretation and limits
 
-- Status means recent **scalar timestamps**, not trainer liveness. A completed target is not proof of successful training or saved checkpoints.
-- Standard TensorBoard scalar and TF2 scalar-plugin tensor summaries are supported. Unknown tags are selectable; success rate is never inferred from reward.
-- The default x-axis is the writer's step. Known MCTS tag combinations may expose epoch progress from numeric `training_epochs` in `config.yaml`; generic `Train/loss` is not assumed to use epochs.
-- Metrics may be logged at different frequencies. The card and point tooltip identify the metric's own step.
-- NaN and Infinity are gaps, not zeros. Duplicate steps use the newest event after TensorBoard's restart-purge behavior.
-- Charts above 1,600 points retain bucket endpoints/extrema/gap markers. Cards use the full parsed series; EMA is applied to displayed points.
-- Event readers are cached for up to four runs. Very large mixed-media event files can use substantial memory. Use a focused log root.
-- Hidden/cache/checkpoint directories and symlink entries are skipped. No arbitrary-file HTTP endpoint exists. Only loopback hosts are accepted; this is not an authenticated remote hosting service.
-- In remote DSH environments the URL refers to the DSH host. Use your normal SSH/editor port forwarding; the plugin does not open a public tunnel.
+- The visible page refreshes about every five seconds unless paused or a dialog is open. Freshness uses scalar wall times. Training process health, success and checkpoint availability are unknown.
+- Standard scalar events and TF2 scalar-plugin tensors are supported. Ordinary step values follow the writer. Recognized MCTS conventions may show epoch progress from numeric `training_epochs` metadata.
+- Duplicate steps keep the newest event after TensorBoard's restart handling. NaN and infinite values are gaps. Comparisons use exact finite shared steps without interpolation. The first higher record after a minimum starts at the earliest minimum in the range, skips ties and stops at a non-finite value.
+- Charts retain up to 1,600 representative samples including endpoints, extrema and gap markers. EMA affects the displayed path only. Statistics and direct step lookup use original deduplicated events.
+- Up to four readers and eight range summaries are cached. Large event files, especially mixed media, may use substantial memory. Select a focused log directory. Discovery skips hidden, checkpoint and common cache folders.
 
-## Development
-
-```sh
-npm ci --ignore-scripts
-npm run check
-npm test
-python -m unittest discover -s tests -p 'test_*.py' -v
-npm pack
-```
-
-Set `TRAINING_LENS_TEST_PYTHON` to a Python executable with TensorBoard to enable the Node end-to-end lifecycle test. Python integration tests explicitly skip if optional dependencies are unavailable; CI installs them. No real training is run in tests. `npm pack` contains an allowlisted set of source/assets/docs, with no install lifecycle scripts.
-
-MIT license. Python TensorBoard and PyYAML, and npm runtime dependencies, retain their own licenses; they are installed separately rather than vendored.
+See [validation and development](docs/VALIDATION.md) for test commands and known limits. [MIT license](LICENSE).

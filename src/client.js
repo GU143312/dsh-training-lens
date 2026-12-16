@@ -2,8 +2,64 @@ import React, { useEffect, useRef, useState } from "react";
 import { TYPERT_REMOTE } from "./wire.js";
 
 const h = React.createElement;
+const demoDocument = __LENS_DEMO__;
 const copy = {
   title: ["训练视窗", "Training Lens"],
+  welcome: [
+    "训练 loss 还在降，验证 loss 呢？",
+    "Training loss is falling. Is validation loss following?",
+  ],
+  example: ["看示例", "Try the demo"],
+  myLogs: ["打开我的日志", "Open my logs"],
+  sampleNote: [
+    "无需训练环境，可直接查看合成数据、对比实验和导出报告。",
+    "No training environment needed. Explore synthetic curves, compare runs and export a report.",
+  ],
+  check: ["检查环境", "Check environment"],
+  checking: [
+    "检查 Python、TensorBoard 和事件目录…",
+    "Checking Python, TensorBoard and event files…",
+  ],
+  pythonMissing: [
+    "未找到 Python，请填入训练环境解释器的绝对路径。",
+    "Python was not found. Use the absolute path to your training interpreter.",
+  ],
+  pythonFailed: [
+    "无法运行 Python。请确认解释器路径和版本。",
+    "Cannot run Python. Verify the path and version.",
+  ],
+  timeout: [
+    "检查超时，请确认解释器和目录可访问。",
+    "Check timed out. Verify access to Python and the directory.",
+  ],
+  lowVersion: ["需 Python 3.10 或更高版本。", "Use Python 3.10 or newer."],
+  tbMissing: [
+    "TensorBoard 导入失败，请选择已安装 TensorBoard 的 Python。",
+    "Cannot import TensorBoard. Select a Python environment with TensorBoard.",
+  ],
+  unset: ["请填写日志目录。", "Enter the log directory."],
+  missing: [
+    "目录还不存在。可选择检测写入时启动。",
+    "Directory not found. Activity mode can wait for it.",
+  ],
+  file: [
+    "请选择目录，不能直接填事件文件。",
+    "Select a directory instead of an event file.",
+  ],
+  unreadable: [
+    "无法读取目录或事件文件，请检查权限。",
+    "Directory or event file unreadable. Check access.",
+  ],
+  empty: [
+    "未发现事件文件，启动后会等待写入。",
+    "No event files found. The dashboard can wait for writes.",
+  ],
+  events: [
+    "个事件文件，标量将在启动后读取。",
+    "event files found. Scalars will be read on startup.",
+  ],
+  limited: ["仅检查了部分目录。", "Directory scan was limited."],
+  back: ["返回看板", "Back to dashboard"],
   close: ["关闭面板", "Close panel"],
   connection: ["连接与启动设置", "Connection and startup settings"],
   intro: [
@@ -102,6 +158,11 @@ export function LensPanel({ t, api, close }) {
   const [error, setError] = useState(""),
     [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [page, setPage] = useState("home"),
+    [checks, setChecks] = useState(null),
+    [checking, setChecking] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const sample = page === "example";
   const live = useRef(true),
     busyRef = useRef(false),
     loaded = useRef(false),
@@ -139,11 +200,28 @@ export function LensPanel({ t, api, close }) {
     setNotice("");
     try {
       let result;
+      if (
+        action === "check" ||
+        action === "start" ||
+        (action === "save" && settings.startMode === "startup" && !active)
+      ) {
+        setChecking(true);
+        const report = await api("check", { ...settings, startMode: "manual" });
+        if (!live.current) return;
+        setChecks(report);
+        setChecking(false);
+        if (action === "check" || !report.ready) return;
+      }
       if (action === "save" || action === "start")
         result = await api("save", settings);
       if (action !== "save") result = await api(action);
       if (live.current) {
         setData(result);
+        if (result.state === "running") {
+          setPage("home");
+          setChecks(null);
+          setExpanded(false);
+        }
         setSettings(result.settings);
         if (action === "save") setNotice(t("saved"));
       }
@@ -151,7 +229,10 @@ export function LensPanel({ t, api, close }) {
       if (live.current) setError(err.message);
     } finally {
       busyRef.current = false;
-      if (live.current) setBusy(false);
+      if (live.current) {
+        setBusy(false);
+        setChecking(false);
+      }
     }
   }
   const active = data && data.state !== "stopped",
@@ -176,10 +257,113 @@ export function LensPanel({ t, api, close }) {
           value: settings[key],
           disabled: busy || active,
           style: inputStyle,
-          onChange: (event) =>
-            setSettings((old) => ({ ...old, [key]: event.target.value })),
+          onChange: (event) => {
+            setChecks(null);
+            setSettings((old) => ({ ...old, [key]: event.target.value }));
+          },
         }),
     );
+  const welcome =
+    !active &&
+    !sample &&
+    page === "home" &&
+    !settings.logdir &&
+    !data?.watching;
+  const inline = Boolean(url && local && data?.state === "running");
+  const compact = inline && !expanded;
+  const frame = {
+    width: "100%",
+    boxSizing: "border-box",
+    height: "min(calc(92vh - 116px), 820px)",
+    minHeight: 320,
+    border: "1px solid #7f8b9b55",
+    borderRadius: 12,
+    display: "block",
+    background: "#f4f7f5",
+  };
+  const controlBar = {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: 9,
+  };
+  const accent = {
+    ...buttonStyle,
+    background: "#007967",
+    color: "white",
+    fontWeight: 600,
+  };
+  const report =
+    checks &&
+    h(
+      "div",
+      {
+        role: checks.ready ? "status" : "alert",
+        style: {
+          margin: "12px 0",
+          padding: "11px 14px",
+          borderRadius: 10,
+          background: checks.ready ? "#2e996513" : "#d779131a",
+          lineHeight: 1.75,
+        },
+      },
+      checks.error
+        ? t(checks.error)
+        : h(
+            React.Fragment,
+            null,
+            h(
+              "div",
+              null,
+              "Python ",
+              checks.python,
+              " · ",
+              checks.supported ? "✓" : t("lowVersion"),
+            ),
+            h(
+              "div",
+              null,
+              checks.tensorboard
+                ? "TensorBoard " + checks.tensorboard + " · ✓"
+                : t("tbMissing"),
+            ),
+            h(
+              "div",
+              null,
+              checks.events ? checks.events + " " : "",
+              t(checks.directory),
+              checks.limited ? " " + t("limited") : "",
+            ),
+          ),
+    );
+  const stopButton = h(
+    "button",
+    {
+      style: buttonStyle,
+      title: t("training"),
+      disabled: busy || !data || (!active && !data?.watching),
+      onClick: () => act("stop"),
+    },
+    t("stop"),
+  );
+  const openButton =
+    url &&
+    local &&
+    h(
+      "a",
+      {
+        style: buttonStyle,
+        href: url,
+        target: "_blank",
+        rel: "noopener noreferrer",
+      },
+      t("open"),
+    );
+  const demoButton = h(
+    "button",
+    { style: buttonStyle, disabled: busy, onClick: () => setPage("example") },
+    t("example"),
+  );
   return h(
     "div",
     {
@@ -189,6 +373,7 @@ export function LensPanel({ t, api, close }) {
         zIndex: 1000,
         background: "#0007",
         display: "grid",
+        gridTemplateColumns: "minmax(0, 1fr)",
         placeItems: "center",
         padding: 16,
       },
@@ -225,12 +410,13 @@ export function LensPanel({ t, api, close }) {
           }
         },
         style: {
-          width: "min(1120px, 100%)",
+          width: welcome ? "min(530px,100%)" : "min(1240px, 100%)",
           maxHeight: "92vh",
+          minWidth: 0,
           overflow: "auto",
           boxSizing: "border-box",
           borderRadius: 16,
-          padding: 22,
+          padding: "clamp(12px,2vw,20px)",
           background: "var(--bg-primary, Canvas)",
           color: "var(--text-primary, CanvasText)",
           boxShadow: "0 18px 70px #0006",
@@ -247,141 +433,225 @@ export function LensPanel({ t, api, close }) {
             gap: 12,
           },
         },
-        h("h2", { style: { margin: 0 } }, t("title")),
+        h(
+          "div",
+          { style: controlBar },
+          h("img", { src: __LENS_ICON__, width: 28, height: 28, alt: "" }),
+          h("h2", { style: { margin: 0, fontSize: 18 } }, t("title")),
+          sample
+            ? h(
+                "button",
+                { style: accent, onClick: () => setPage("logs") },
+                t(active ? "back" : "myLogs"),
+              )
+            : !welcome && demoButton,
+          inline &&
+            !sample &&
+            h(
+              "button",
+              {
+                style: buttonStyle,
+                "aria-expanded": expanded,
+                onClick: () => setExpanded((v) => !v),
+              },
+              t("connection"),
+            ),
+          compact && !sample && openButton,
+          compact && !sample && stopButton,
+          compact &&
+            !sample &&
+            h(
+              "span",
+              {
+                role: "status",
+                style: { color: "var(--text-secondary,inherit)", fontSize: 13 },
+              },
+              busy ? t("loading") : t(label),
+            ),
+        ),
         h(
           "button",
-          { ref: closeButton, style: buttonStyle, onClick: close },
+          {
+            ref: closeButton,
+            style: { ...buttonStyle, flexShrink: 0 },
+            onClick: close,
+          },
           t("close"),
         ),
       ),
-      h("p", null, t("intro")),
-      h(
-        "details",
-        { open: !active, style: { margin: "12px 0" } },
-        h(
-          "summary",
-          { style: { cursor: "pointer", marginBottom: 12 } },
-          t("connection"),
-        ),
-        h(
-          "div",
-          {
-            style: {
-              display: "grid",
-              gridTemplateColumns:
-                "repeat(auto-fit, minmax(min(100%, 280px), 1fr))",
-              gap: 12,
-            },
-          },
-          field("logdir", "logdir"),
-          field("python", "python"),
-          field(
-            "startMode",
-            "mode",
-            h(
-              "select",
-              {
-                style: inputStyle,
-                value: settings.startMode,
-                disabled: busy,
-                "aria-label": t("mode"),
-                onChange: (event) =>
-                  setSettings((old) => ({
-                    ...old,
-                    startMode: event.target.value,
-                  })),
-              },
-              ...["manual", "startup", "activity"].map((mode) =>
-                h("option", { key: mode, value: mode }, t(mode)),
+      sample
+        ? h("iframe", {
+            key: "demo",
+            title: t("example"),
+            sandbox: "allow-scripts allow-downloads allow-forms",
+            srcDoc:
+              t("title") === "Training Lens"
+                ? demoDocument.replace('lang="zh-CN"', 'lang="en"')
+                : demoDocument,
+            style: { ...frame, marginTop: 12 },
+          })
+        : welcome
+          ? h(
+              "div",
+              { style: { padding: "22px 4px 8px" } },
+              h(
+                "h2",
+                { style: { margin: "0 0 8px", fontSize: 22 } },
+                t("welcome"),
               ),
+              h(
+                "p",
+                { style: { opacity: 0.78, lineHeight: 1.6, marginBottom: 22 } },
+                t("sampleNote"),
+              ),
+              h(
+                "div",
+                { style: controlBar },
+                demoButton,
+                h(
+                  "button",
+                  { style: accent, onClick: () => setPage("logs") },
+                  t("myLogs"),
+                ),
+              ),
+              error && h("p", { role: "alert" }, error),
+            )
+          : h(
+              React.Fragment,
+              null,
+              !compact &&
+                h(
+                  React.Fragment,
+                  null,
+                  !active && h("p", null, t("intro")),
+                  h(
+                    "details",
+                    { open: !active || expanded, style: { margin: "12px 0" } },
+                    h(
+                      "summary",
+                      { style: { cursor: "pointer", marginBottom: 12 } },
+                      t("connection"),
+                    ),
+                    h(
+                      "div",
+                      {
+                        style: {
+                          display: "grid",
+                          gridTemplateColumns:
+                            "repeat(auto-fit, minmax(min(100%, 280px), 1fr))",
+                          gap: 12,
+                        },
+                      },
+                      field("logdir", "logdir"),
+                      field("python", "python"),
+                      field(
+                        "startMode",
+                        "mode",
+                        h(
+                          "select",
+                          {
+                            style: inputStyle,
+                            value: settings.startMode,
+                            disabled: busy,
+                            "aria-label": t("mode"),
+                            onChange: (event) =>
+                              setSettings((old) => ({
+                                ...old,
+                                startMode: event.target.value,
+                              })),
+                          },
+                          ...["manual", "startup", "activity"].map((mode) =>
+                            h("option", { key: mode, value: mode }, t(mode)),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  report,
+                  !active &&
+                    settings.startMode === "activity" &&
+                    h("p", null, t("activityHint")),
+                  h(
+                    "div",
+                    {
+                      style: {
+                        display: "flex",
+                        flexWrap: "wrap",
+                        alignItems: "center",
+                        gap: 10,
+                        marginTop: 16,
+                      },
+                    },
+                    !active &&
+                      h(
+                        "button",
+                        {
+                          style: buttonStyle,
+                          disabled: busy || !data,
+                          onClick: () => act("check"),
+                        },
+                        t("check"),
+                      ),
+                    h(
+                      "button",
+                      {
+                        style: buttonStyle,
+                        disabled: busy || !data,
+                        onClick: () => act("save"),
+                      },
+                      t("save"),
+                    ),
+                    !active &&
+                      h(
+                        "button",
+                        {
+                          style: accent,
+                          disabled: busy || !data || active,
+                          onClick: () => act("start"),
+                        },
+                        t("start"),
+                      ),
+                    stopButton,
+                    openButton,
+                    h(
+                      "span",
+                      { role: "status" },
+                      checking ? t("checking") : busy ? t("loading") : t(label),
+                    ),
+                  ),
+                ),
+              (error || data?.error) &&
+                h(
+                  "p",
+                  {
+                    role: "alert",
+                    style: { color: "#cf493b", overflowWrap: "anywhere" },
+                  },
+                  error || data.error,
+                ),
+              !compact && notice && h("p", { role: "status" }, notice),
+              !compact &&
+                data?.autoPaused &&
+                settings.startMode !== "manual" &&
+                h("p", null, t("pause")),
+              !compact &&
+                data &&
+                !data.persistent &&
+                h("p", null, t("persist")),
+              !compact && h("p", { style: { opacity: 0.75 } }, t("training")),
+              url &&
+                !local &&
+                h("p", null, t("remote"), " ", h("code", null, url)),
+              url &&
+                local &&
+                data?.state === "running" &&
+                h("iframe", {
+                  key: url,
+                  src: `${url}/?embedded=1&lang=${t("title") === "Training Lens" ? "en" : "zh"}`,
+                  title: t("preview"),
+                  style: { ...frame, marginTop: 12 },
+                }),
             ),
-          ),
-        ),
-      ),
-      settings.startMode === "activity" && h("p", null, t("activityHint")),
-      h(
-        "div",
-        {
-          style: {
-            display: "flex",
-            flexWrap: "wrap",
-            alignItems: "center",
-            gap: 10,
-            marginTop: 16,
-          },
-        },
-        h(
-          "button",
-          {
-            style: buttonStyle,
-            disabled: busy || !data,
-            onClick: () => act("save"),
-          },
-          t("save"),
-        ),
-        h(
-          "button",
-          {
-            style: { ...buttonStyle, background: "#2c6b58", color: "white" },
-            disabled: busy || !data || active,
-            onClick: () => act("start"),
-          },
-          t("start"),
-        ),
-        h(
-          "button",
-          {
-            style: buttonStyle,
-            disabled: busy || !data || (!active && !data?.watching),
-            onClick: () => act("stop"),
-          },
-          t("stop"),
-        ),
-        url &&
-          local &&
-          h(
-            "a",
-            {
-              style: buttonStyle,
-              href: url,
-              target: "_blank",
-              rel: "noopener noreferrer",
-            },
-            t("open"),
-          ),
-        h("span", { role: "status" }, busy ? t("loading") : t(label)),
-      ),
-      (error || data?.error) &&
-        h(
-          "p",
-          {
-            role: "alert",
-            style: { color: "#cf493b", overflowWrap: "anywhere" },
-          },
-          error || data.error,
-        ),
-      notice && h("p", { role: "status" }, notice),
-      data?.autoPaused &&
-        settings.startMode !== "manual" &&
-        h("p", null, t("pause")),
-      data && !data.persistent && h("p", null, t("persist")),
-      h("p", { style: { opacity: 0.75 } }, t("training")),
-      url && !local && h("p", null, t("remote"), " ", h("code", null, url)),
-      url &&
-        local &&
-        data?.state === "running" &&
-        h("iframe", {
-          key: url,
-          src: `${url}/?embedded=1`,
-          title: t("preview"),
-          style: {
-            width: "100%",
-            height: "55vh",
-            minHeight: 300,
-            border: "1px solid #7f8b9b55",
-            borderRadius: 10,
-          },
-        }),
     ),
   );
 }
@@ -422,7 +692,13 @@ export async function apply(ctx) {
           onClick: open,
           "aria-label": t("title"),
         },
-        "◉ ",
+        h("img", {
+          src: __LENS_ICON__,
+          width: 18,
+          height: 18,
+          alt: "",
+          style: { verticalAlign: "middle", marginRight: 6 },
+        }),
         t("title"),
       );
     };

@@ -5,248 +5,306 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Training Lens · 训练视窗</title>
     <link rel="stylesheet" href="/style.css" />
-    <script src="/app.js" type="module"></script>
   </head>
   <body>
     <header>
-      <a class="brand" href="/" aria-label="Training Lens"
-        ><span class="mark">↗</span
-        ><span>Training Lens <b data-i="brand">训练视窗</b></span></a
-      >
-      <div class="live">
-        <span id="dot" class="dot"></span
-        ><span id="connection" role="status"></span
-        ><button id="language" type="button">English</button>
+      <div class="shell bar">
+        <div class="logo">
+          <svg
+            aria-hidden="true"
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 96 96"
+            width="96"
+            height="96"
+          >
+            <rect width="96" height="96" fill="#103e39" rx="23" />
+            <circle
+              cx="44"
+              cy="43"
+              r="26.5"
+              fill="none"
+              stroke="#eafff4"
+              stroke-width="7"
+            />
+            <path
+              d="M64 63l14 14"
+              fill="none"
+              stroke="#eafff4"
+              stroke-linecap="round"
+              stroke-width="9"
+            />
+            <path
+              d="M11 53h16l9-17 12 17 11-21"
+              stroke="#103e39"
+              stroke-width="13"
+              fill="none"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+            <path
+              d="M11 53h16l9-17 12 17 11-21"
+              stroke="#63e9b1"
+              stroke-width="6.5"
+              fill="none"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+            <circle
+              cx="59"
+              cy="32"
+              r="6.4"
+              fill="#ffbd72"
+              stroke="#103e39"
+              stroke-width="2"
+            />
+          </svg>
+          Training Lens<span>训练视窗</span>
+        </div>
+        <nav>
+          <button id="overview" data-t="overview" aria-pressed="true"></button>
+          <button id="compare" data-t="compare" aria-pressed="false"></button>
+        </nav>
+        <div class="flag"><i></i><span id="source"></span></div>
+        <div class="actions">
+          <button id="alerts">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M18 8a6 6 0 0 0-12 0c0 4-1 6-3 8v1h18v-1c-2-2-3-4-3-8ZM10 20q2 3 4 0"
+              /></svg
+            ><span data-t="alerts"></span><b id="badge" hidden></b>
+          </button>
+          <button id="export">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5" /></svg
+            ><span data-t="report"></span>
+          </button>
+          <button id="lang" lang="en">EN</button>
+        </div>
       </div>
     </header>
-    <main>
-      <section class="heading">
-        <div>
-          <p class="eyebrow">TRAINING LENS</p>
-          <h1 data-i="headline">看见每一次训练的变化。</h1>
-          <p class="subtitle" data-i="subtitle">
-            从 TensorBoard 标量日志，读懂进展与趋势。
-          </p>
+    <main class="shell">
+      <div class="intro">
+        <div class="runselect">
+          <label for="run" data-t="run"></label>
+          <div class="select"><select id="run"></select></div>
+          <span class="runstep" id="runstep"></span>
         </div>
-        <span class="chip" data-i="local">本机 · 只读</span>
-      </section>
-      <section class="toolbar" aria-label="Monitor controls">
-        <div class="run-picker">
-          <label for="run" data-i="run">当前运行</label
-          ><select id="run"></select>
+        <div class="row actions toolbar">
+          <span id="freshness"></span>
+          <button id="pause"></button>
+          <button id="refresh" data-t="refresh"></button>
+          <button class="outline" id="adjust">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 7h6m4 0h8M3 17h10m4 0h4" />
+              <circle cx="11" cy="7" r="2" />
+              <circle cx="15" cy="17" r="2" /></svg
+            ><span data-t="adjust"></span>
+          </button>
         </div>
-        <div class="actions">
-          <button id="refresh" type="button" data-i="refresh">刷新</button
-          ><button id="pause" type="button" aria-pressed="false">
-            暂停刷新</button
-          ><span class="small muted" data-i="interval">每 5 秒</span>
-        </div>
-      </section>
-      <p id="run-summary" class="small muted" role="status"></p>
-      <div id="error" class="notice error" role="alert" hidden></div>
-      <section id="empty" class="empty" hidden>
-        <h2 data-i="empty">等待标量记录</h2>
-        <p data-i="emptyHelp">训练器写入事件文件后，页面会自动更新。</p>
+      </div>
+      <div id="status" role="status" hidden></div>
+      <section id="empty" class="panel empty">
+        <h2 id="emptyTitle">Training Lens</h2>
+        <p id="emptyHelp"></p>
+        <button class="solid" id="try" data-t="try" hidden></button>
       </section>
       <div id="dashboard" hidden>
-        <section class="panel focus-settings">
-          <div class="panel-heading">
-            <div>
-              <p class="eyebrow">YOUR FOCUS</p>
-              <h2 data-i="focusTitle">这次训练，关注什么</h2>
-            </div>
-            <label for="scene"
-              ><span data-i="scene">训练场景</span>
-              <select id="scene">
-                <option value="general" data-i="scene_general">通用概览</option>
-                <option value="rl" data-i="scene_rl">
-                  强化学习 / 策略训练
-                </option>
-                <option value="supervised" data-i="scene_supervised">
-                  监督学习 / 微调
-                </option>
-                <option value="performance" data-i="scene_performance">
-                  采样与性能
-                </option>
-                <option value="custom" data-i="scene_custom">自定义关注</option>
-              </select>
-            </label>
-            <button id="reset-view" type="button" data-i="resetView">
-              重置为预设
-            </button>
-          </div>
-          <p id="focus-note" class="small muted"></p>
-          <p id="eval-notice" class="notice" hidden></p>
-          <p id="view-storage" class="small muted"></p>
-        </section>
-        <section class="metric-controls panel">
-          <label for="primary" data-i="primary">主要指标</label
-          ><select id="primary"></select
-          ><label for="direction" data-i="direction">改善方向</label
-          ><select id="direction">
-            <option value="none" data-i="neutral">不预设</option>
-            <option value="max" data-i="maximize">越高越好</option>
-            <option value="min" data-i="minimize">越低越好</option>
-          </select>
-          <button id="browse-metrics" type="button" data-i="browseMetrics">
-            查找指标
-          </button>
-        </section>
-        <section
-          id="watchlist"
-          class="watchlist"
-          aria-label="Focus metrics"
-        ></section>
-        <details class="panel metric-library" id="metric-library">
-          <summary>
-            <span data-i="library">查找与管理指标</span
-            ><span id="library-count" class="small muted"></span>
-          </summary>
-          <div class="library-tools">
-            <label for="metric-search" data-i="search">搜索指标名称</label>
-            <input
-              id="metric-search"
-              type="search"
-              autocomplete="off"
-              placeholder="eval / reward / episodes / loss"
-            />
-            <label for="metric-group" data-i="group">分组</label>
-            <select id="metric-group">
-              <option value="all" data-i="group_all">全部</option>
-              <option value="eval" data-i="group_eval">评估 / 验证</option>
-              <option value="train" data-i="group_train">训练表现</option>
-              <option value="progress" data-i="group_progress">
-                进度 / 采样
-              </option>
-              <option value="optimization" data-i="group_optimization">
-                损失 / 优化
-              </option>
-              <option value="system" data-i="group_system">性能 / 资源</option>
-              <option value="other" data-i="group_other">其他</option>
-            </select>
-          </div>
-          <p id="search-empty" class="small muted" hidden></p>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th data-i="tag">原始指标</th>
-                  <th data-i="value">最新值</th>
-                  <th data-i="atStep">对应 step</th>
-                  <th data-i="display">显示位置</th>
-                </tr>
-              </thead>
-              <tbody id="library-table"></tbody>
-            </table>
-          </div>
-        </details>
-        <details class="metric-stats">
-          <summary data-i="metricStats">主要指标详细统计</summary>
-          <section class="overview" aria-label="Overview">
-            <article class="card progress-card">
-              <p class="kicker">
-                <span data-i="progress">已记录进度</span
-                ><span id="axis-badge" class="chip"></span>
-              </p>
-              <div class="progress-value">
-                <strong id="step">—</strong><span id="target"></span>
+        <div class="grid">
+          <section class="panel plotpanel">
+            <div class="row spread">
+              <h2 id="title"></h2>
+              <div class="segment" id="range">
+                <button value="0" data-t="all" aria-pressed="true"></button>
+                <button
+                  value="4000"
+                  data-t="recent"
+                  aria-pressed="false"
+                ></button>
               </div>
-              <progress
-                id="progress"
-                max="100"
-                value="0"
-                aria-label="Logged progress"
-              ></progress>
-              <p id="progress-note" class="small"></p>
-              <p id="freshness" class="small muted"></p>
-            </article>
-            <article class="card">
-              <p class="kicker" data-i="latest">主要指标 · 最新值</p>
-              <strong class="big" id="latest">—</strong>
-              <p id="metric-name" class="metric-note break"></p>
-              <p id="metric-step" class="small muted"></p>
-            </article>
-            <article class="card">
-              <p class="kicker" id="best-title"></p>
-              <strong class="big" id="best">—</strong>
-              <p id="best-note" class="metric-note"></p>
-              <p id="best-step" class="small muted"></p>
-            </article>
-            <article class="card">
-              <p class="kicker" data-i="change">较前一有效记录</p>
-              <strong class="big" id="change">—</strong>
-              <p id="change-note" class="metric-note"></p>
-              <p class="small muted" data-i="raw">卡片始终显示原始记录</p>
-            </article>
+            </div>
+            <div class="legend" id="legend"></div>
+            <div class="chart" tabindex="0" id="chart"></div>
+            <div class="hint" id="hint" aria-live="polite"></div>
           </section>
-        </details>
-        <section class="panel performance">
-          <div class="panel-heading">
-            <div>
-              <p class="eyebrow">TREND</p>
-              <h2 data-i="trend">主要指标如何变化</h2>
-            </div>
-            <label class="smoothing" for="smooth"
-              ><span data-i="smoothing">曲线平滑</span
-              ><select id="smooth">
-                <option value="0" data-i="off">关闭 · 原始值</option>
-                <option value="0.6">EMA 0.6</option>
-                <option value="0.9">EMA 0.9</option>
-              </select></label
-            >
-          </div>
-          <p id="metric-note" class="small muted"></p>
-          <div id="main-chart" class="chart"></div>
-          <p class="chart-caption" data-i="interpret">
-            请按指标定义判断变化方向。单条曲线不能单独证明训练收敛、模型泛化或任务成功。
-          </p>
+          <aside class="panel insight">
+            <div class="eyebrow" id="kicker"></div>
+            <div class="big" id="big"></div>
+            <p id="context"></p>
+            <div class="div"></div>
+            <div id="summary"></div>
+            <p class="note" id="note"></p>
+            <button id="locate" class="sidebtn"></button>
+          </aside>
+        </div>
+        <div class="row subline">
+          <span id="plotnote"></span>
+          <form id="seek">
+            <label for="step" data-t="seek"></label
+            ><input
+              id="step"
+              required
+              type="number"
+              step="1"
+              placeholder="Step"
+            /><button type="submit" class="linkbtn" data-t="go"></button>
+          </form>
+        </div>
+        <section id="comparisons" class="panel" hidden></section>
+        <section id="other" class="panel plotpanel" hidden>
+          <div id="otherLegend" class="legend"></div>
+          <div class="chart" tabindex="0" id="otherChart"></div>
+          <div class="hint" id="otherHint"></div>
         </section>
-        <section class="lower-grid">
-          <article class="panel">
-            <div class="panel-heading">
-              <h2 data-i="secondary">辅助指标</h2>
-              <select id="secondary" aria-label="Secondary metric"></select>
-            </div>
-            <div id="second-chart" class="chart compact"></div>
-            <p class="chart-caption" data-i="independent">
-              辅助图使用自己的纵轴；不同指标的数值不可直接比较。
-            </p>
-          </article>
-          <article class="panel facts">
-            <p class="eyebrow">RUN SNAPSHOT</p>
-            <h2 data-i="snapshot">日志快照</h2>
-            <dl id="facts"></dl>
-            <p class="small muted" data-i="health">
-              状态仅反映日志新鲜度，不代表训练进程健康。
-            </p>
-          </article>
+        <section id="third" class="panel plotpanel" hidden>
+          <div id="thirdLegend" class="legend"></div>
+          <div class="chart" tabindex="0" id="thirdChart"></div>
+          <div class="hint" id="thirdHint"></div>
         </section>
-        <details class="panel diagnostics" id="diagnostics">
-          <summary>
-            <span data-i="diagnostics">诊断与全部标量</span
-            ><span class="small muted" id="diagnostic-count"></span>
-          </summary>
-          <div id="warnings" class="notice" hidden></div>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th data-i="tag">原始指标</th>
-                  <th data-i="value">最新值</th>
-                  <th data-i="atStep">对应 step</th>
-                  <th data-i="validCount">有效 / 总记录</th>
-                </tr>
-              </thead>
-              <tbody id="metric-table"></tbody>
-            </table>
-          </div>
+        <section id="cards" class="cards"></section>
+        <section id="warnings" hidden></section>
+        <details class="advanced">
+          <summary data-t="details"></summary>
+          <div id="metadata"></div>
         </details>
       </div>
-      <footer>
-        <span data-i="footer">Training Lens · 日志留在本机</span
-        ><span id="updated"></span>
-        <p id="source"></p>
+      <footer class="dashfoot">
+        <span id="foot"></span>
+        <button class="linkbtn" id="switchSource"></button>
       </footer>
     </main>
+
+    <dialog id="settings" aria-labelledby="settingsTitle">
+      <div class="dialogtop row spread">
+        <h2 id="settingsTitle" data-t="adjust"></h2>
+        <button class="close" data-t="done"></button>
+      </div>
+      <div class="fields">
+        <label
+          ><span data-t="scene"></span
+          ><select id="scene"></select
+        ></label>
+        <label
+          ><span data-t="smoothing"></span
+          ><select id="smooth"></select
+        ></label>
+        <label
+          ><span data-t="primary"></span
+          ><select id="primary"></select
+        ></label>
+        <label
+          ><span data-t="secondary"></span
+          ><select id="secondary"></select
+        ></label>
+        <label
+          ><span data-t="direction"></span
+          ><select id="direction"></select
+        ></label>
+        <label
+          ><span data-t="overlay"></span
+          ><select id="overlay"></select
+        ></label>
+      </div>
+      <form class="row windowForm" id="windowForm">
+        <label for="windowSize" data-t="windowSize"></label>
+        <input
+          id="windowSize"
+          type="number"
+          min="1"
+          max="1000000000000"
+          step="1"
+          required
+        />
+        <button class="linkbtn" data-t="useWindow"></button>
+      </form>
+      <div class="row spread spaced">
+        <small data-t="assumption"></small
+        ><button id="reset" class="linkbtn" data-t="reset"></button>
+      </div>
+      <div class="row spread spaced">
+        <h3 id="libraryTitle"></h3>
+        <select id="group"></select>
+      </div>
+      <input id="search" type="search" autocomplete="off" />
+      <div id="library"></div>
+      <button id="more" class="linkbtn" data-t="more"></button>
+    </dialog>
+
+    <dialog id="compareDialog" aria-labelledby="compareTitle">
+      <div class="dialogtop row spread">
+        <h2 id="compareTitle" data-t="compare"></h2>
+        <button class="close" data-t="close"></button>
+      </div>
+      <p data-t="compareHelp"></p>
+      <label><span data-t="base"></span><strong id="base"></strong></label>
+      <label
+        ><span data-t="metric"></span
+        ><select id="compareTag"></select
+      ></label>
+      <div id="runList"></div>
+      <p id="compareNote" role="status"></p>
+      <div class="row spaced spread">
+        <button class="linkbtn" id="clearCompare" data-t="overview"></button
+        ><button class="solid" id="applyCompare" data-t="compareNow"></button>
+      </div>
+    </dialog>
+
+    <dialog id="alertDialog" aria-labelledby="alertTitle">
+      <div class="dialogtop row spread">
+        <h2 id="alertTitle" data-t="alerts"></h2>
+        <button class="close" data-t="close"></button>
+      </div>
+      <p data-t="alertHelp"></p>
+      <div id="events"></div>
+      <h3 id="ruleName"></h3>
+      <form id="rules">
+        <div class="fields">
+          <label
+            ><span data-t="condition"></span
+            ><select id="op"></select
+          ></label>
+          <label
+            ><span data-t="limit"></span
+            ><input id="limit" type="number" step="any" required
+          /></label>
+        </div>
+        <div class="row spaced spread">
+          <button
+            class="linkbtn"
+            type="button"
+            id="clearRule"
+            data-t="disable"
+          ></button
+          ><button class="solid" data-t="saveRule"></button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="reportDialog" aria-labelledby="reportTitle">
+      <div class="dialogtop row spread">
+        <h2 id="reportTitle" data-t="report"></h2>
+        <button class="close" data-t="close"></button>
+      </div>
+      <p data-t="reportHelp"></p>
+      <pre id="reportText"></pre>
+      <div class="row spaced reportActions">
+        <button id="md" class="solid">Markdown</button
+        ><button id="json" class="outline">JSON</button
+        ><button id="png" class="outline">PNG</button>
+      </div>
+      <p id="reportNotice" role="status" hidden></p>
+      <h3 data-t="ask"></h3>
+      <p data-t="privacy"></p>
+      <textarea rows="3" id="prompt" readonly></textarea>
+    </dialog>
+
+    <dialog id="helpDialog" aria-labelledby="helpTitle">
+      <div class="dialogtop row spread">
+        <h2 id="helpTitle" data-t="openLogs"></h2>
+        <button class="close" data-t="close"></button>
+      </div>
+      <p data-t="how"></p>
+      <p data-t="checkHelp"></p>
+    </dialog>
+    <script type="module" src="/app.js"></script>
   </body>
 </html>
