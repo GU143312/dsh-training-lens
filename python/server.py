@@ -38,7 +38,7 @@ ALIASES = {
 CONFIG_KEYS = ("training_epochs", "num_rollout_workers", "logging_aggregation_epochs",
                "num_expansions", "train_batch_size", "learning_rate")
 ASSETS = Path(__file__).with_name("web")
-VERSION = "0.3.0"
+VERSION = "0.3.1"
 
 
 class LocalHTTPServer(ThreadingHTTPServer):

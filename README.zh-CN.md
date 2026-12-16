@@ -6,7 +6,9 @@
 
 ![训练损失还在降，验证损失呢？两幅独立纵轴的合成示例](docs/cover.png)
 
-**从 0.1.0 升级**　先停止旧看板，保留 Python 与日志目录设置。在原来的 DSH 配置中打开 **插件 → 已安装**，点击刷新，进入「训练视窗」检查版本，选择 **更新到 0.3.0** 并确认。按提示重启后检查版本号。若之前通过 GitHub 压缩包、Git 标签或本地目录安装，请按下方步骤切换到 npm 包名。
+**从 0.1.0 或 0.3.0 升级**　先停止旧看板，保留 Python 与日志目录设置。在原来的 DSH 配置中打开 **插件 → 已安装**，点击刷新，进入「训练视窗」检查版本，选择 **更新到 0.3.1** 并确认。按提示重启后检查版本号。若之前通过 GitHub 压缩包、Git 标签或本地目录安装，请按下方步骤切换到 npm 包名。
+
+**0.3.1 的解释器设置**　对话工具只能使用预先配置的解释器。已保存的有效绝对路径可继续使用。原来仅填 `python`、`python3` 或 `py` 的用户，请在启动面板补填绝对路径并确认保存。完成前会暂停环境检查、启动和自动监控，日志目录等设置保留。看示例无需配置。
 
 ## 先用 30 秒看一个例子
 
@@ -20,12 +22,12 @@
 
 ## 安装与更新
 
-**桌面版**　在「插件」中按包名 `dsh-training-lens` 添加，也可在启用了[社区索引](https://dshopen.org/index.json)的「发现」中搜索。安装前请确认版本为 0.3.0。独立 npm CLI 无法管理桌面应用的 `desktop` 配置。
+**桌面版**　在「插件」中按包名 `dsh-training-lens` 添加，也可在启用了[社区索引](https://dshopen.org/index.json)的「发现」中搜索。安装前请确认版本为 0.3.1。独立 npm CLI 无法管理桌面应用的 `desktop` 配置。
 
 **DSH Web**　在原有配置中运行以下命令，重启 `dsh web` 并刷新页面。使用其他命令行配置时，将 `web` 换成相应的配置名。
 
 ```sh
-dsh plugin --profile web add dsh-training-lens@0.3.0
+dsh plugin --profile web add dsh-training-lens@0.3.1
 ```
 
 [查看 npm 版本](https://www.npmjs.com/package/dsh-training-lens?activeTab=versions) · [GitHub 下载与发行说明](https://github.com/GU143312/dsh-training-lens/releases)
@@ -47,7 +49,7 @@ npm pack
 ## 接入自己的训练
 
 1. 在训练输出中找到 `events.out.tfevents.*` 文件。填写**所在目录的绝对路径**。要对比多个运行，请选择它们的共同父目录。
-2. 点击 **打开我的日志**，指定可信的 Python 3.10+ 解释器。Windows 常用 `.venv\Scripts\python.exe`，macOS 和 Linux 常用 `.venv/bin/python`。使用完整路径或 `python`、`python3`、`py` 等解释器名，不带命令行参数。
+2. 点击 **打开我的日志**，指定 DSH 主机上已安装 TensorBoard 的可信 Python 3.10+ 解释器。使用绝对路径，例如 `D:\train\.venv\Scripts\python.exe` 或 `/opt/train/.venv/bin/python`。点击 **保存设置**，核对路径后选择 **确认并保存**。切换前先停止看板。若启用了随 DSH 启动，确认后会立即启动。
 3. 点击 **检查环境**。页面分别显示 Python、TensorBoard 和目录状态。检查最多查看 10,000 个目录项、下探 16 层，事件文件存在也可能暂时没有标量。**启动并查看** 会先检查再启动。已经存在的空目录可以等待写入。
 4. 需要补依赖时，在选定的环境中自行运行 `python -m pip install -r requirements.txt`。插件不会安装依赖，也不要求先运行 TensorBoard 网页服务。
 
@@ -73,7 +75,9 @@ python python/server.py --logdir /absolute/path/to/runs --port 6008
 
 ### 在 DSH 中追问
 
-> 用 training_lens 检查并打开我的 TensorBoard 目录「绝对路径」，使用「训练环境 Python 的完整路径」。
+请先由 DSH 所有者在面板确认解释器，或在对应配置的 `cordis.patch.yml` 中预设 `training-lens` 的 `config.python` 绝对路径。面板已保存的设置优先。对话里无需提供解释器路径。
+
+> 用 training_lens 检查并打开我的 TensorBoard 目录「绝对路径」，使用已配置的解释器。
 
 > 列出运行和标量。对「本次运行名」最近 5,000 步的 validation/loss 和 train/loss 做分析。验证损失最低后首次更高是在哪一步？同期训练损失有什么变化？请注明数据缺口。
 

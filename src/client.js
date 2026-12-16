@@ -70,7 +70,24 @@ const copy = {
     "TensorBoard 日志目录（绝对路径）",
     "TensorBoard log directory (absolute path)",
   ],
-  python: ["训练环境 Python", "Training environment Python"],
+  python: ["Python 解释器绝对路径", "Absolute Python interpreter path"],
+  pythonHint: [
+    "请输入训练环境中可信的 Python 可执行文件完整路径。确认并保存后才能检查或启动。",
+    "Enter the full path to a trusted Python executable. Confirm and save it before checking or starting.",
+  ],
+  confirmTitle: ["使用这个 Python 解释器？", "Use this Python interpreter?"],
+  previous: ["当前解释器", "Current interpreter"],
+  proposed: ["将使用的解释器", "New interpreter"],
+  confirmNote: [
+    "保存后，环境检查和看板会在 DSH 主机上运行此文件。请核对完整路径，只使用你信任的环境。",
+    "Checks and the dashboard will run this file on the DSH host. Review the full path and use only an environment you trust.",
+  ],
+  immediate: [
+    "保存后将立即启动看板。",
+    "Saving will start the dashboard immediately.",
+  ],
+  confirm: ["确认并保存", "Confirm and save"],
+  cancel: ["取消", "Cancel"],
   mode: ["自动启动", "Automatic startup"],
   manual: ["手动启动", "Manual"],
   startup: ["随 DSH 启动", "When DSH starts"],
@@ -135,7 +152,7 @@ const inputStyle = {
   color: "inherit",
   font: "inherit",
 };
-const defaults = { python: "python", logdir: "", port: 0, startMode: "manual" };
+const defaults = { python: "", logdir: "", port: 0, startMode: "manual" };
 
 export function dashboardUrl(value) {
   try {
@@ -152,6 +169,87 @@ export function dashboardUrl(value) {
   }
 }
 
+function PythonConfirmation({ pending, t, confirm, cancel, accent }) {
+  const dialog = useRef(null);
+  useEffect(() => {
+    const element = dialog.current;
+    element.showModal();
+    return () => element.close();
+  }, []);
+  const { previous, settings } = pending;
+  const pathStyle = {
+    display: "block",
+    padding: 10,
+    marginTop: 5,
+    borderRadius: 8,
+    background: "#789a9a1f",
+    whiteSpace: "pre-wrap",
+    overflowWrap: "anywhere",
+    direction: "ltr",
+    unicodeBidi: "isolate",
+  };
+  return h(
+    "dialog",
+    {
+      ref: dialog,
+      "aria-label": t("confirmTitle"),
+      onCancel: (event) => {
+        event.preventDefault();
+        cancel();
+      },
+      onKeyDown: (event) => event.stopPropagation(),
+      style: {
+        maxWidth: "min(490px, 84vw)",
+        padding: 22,
+        borderRadius: 16,
+        boxSizing: "border-box",
+        color: "inherit",
+        background: "var(--bg-primary, Canvas)",
+        border: "1px solid #7f8b9b66",
+        boxShadow: "0 15px 60px #0005",
+        lineHeight: 1.55,
+      },
+    },
+    h("h3", { style: { marginTop: 0 } }, t("confirmTitle")),
+    previous &&
+      h("p", null, t("previous"), h("code", { style: pathStyle }, previous)),
+    h(
+      "p",
+      null,
+      t("proposed"),
+      h("code", { style: pathStyle }, settings.python),
+    ),
+    h("p", null, t("confirmNote")),
+    settings.startMode !== "manual" &&
+      h(
+        "p",
+        null,
+        t(settings.startMode === "startup" ? "immediate" : "activityHint"),
+      ),
+    h(
+      "div",
+      {
+        style: {
+          display: "flex",
+          gap: 10,
+          justifyContent: "flex-end",
+          flexWrap: "wrap",
+        },
+      },
+      h(
+        "button",
+        { type: "button", style: buttonStyle, onClick: cancel },
+        t("cancel"),
+      ),
+      h(
+        "button",
+        { type: "button", style: accent, onClick: confirm },
+        t("confirm"),
+      ),
+    ),
+  );
+}
+
 export function LensPanel({ t, api, close }) {
   const [data, setData] = useState(null),
     [settings, setSettings] = useState(defaults);
@@ -161,6 +259,9 @@ export function LensPanel({ t, api, close }) {
   const [page, setPage] = useState("home"),
     [checks, setChecks] = useState(null),
     [checking, setChecking] = useState(false);
+  const [pending, setPending] = useState(null);
+  const needsPython =
+    !settings.python.trim() || settings.python.trim() !== data?.settings.python;
   const [expanded, setExpanded] = useState(false);
   const sample = page === "example";
   const live = useRef(true),
@@ -194,13 +295,22 @@ export function LensPanel({ t, api, close }) {
     };
   }, [api]);
   async function act(action) {
+    if (busyRef.current) return;
     busyRef.current = true;
     setBusy(true);
     setError("");
     setNotice("");
     try {
       let result;
-      if (
+      if (action === "save" && needsPython) {
+        const proposal = await api("preparePython", settings);
+        if (live.current) setPending(proposal);
+        return;
+      }
+      if (action === "confirmPython") {
+        setPending(null);
+        result = await api("confirmPython", undefined, pending.ticket);
+      } else if (
         action === "check" ||
         action === "start" ||
         (action === "save" && settings.startMode === "startup" && !active)
@@ -214,7 +324,8 @@ export function LensPanel({ t, api, close }) {
       }
       if (action === "save" || action === "start")
         result = await api("save", settings);
-      if (action !== "save") result = await api(action);
+      if (action !== "save" && action !== "confirmPython")
+        result = await api(action);
       if (live.current) {
         setData(result);
         if (result.state === "running") {
@@ -223,7 +334,8 @@ export function LensPanel({ t, api, close }) {
           setExpanded(false);
         }
         setSettings(result.settings);
-        if (action === "save") setNotice(t("saved"));
+        if (action === "save" || action === "confirmPython")
+          setNotice(t("saved"));
       }
     } catch (err) {
       if (live.current) setError(err.message);
@@ -423,6 +535,17 @@ export function LensPanel({ t, api, close }) {
           fontSize: 14,
         },
       },
+      pending &&
+        h(PythonConfirmation, {
+          pending,
+          t,
+          accent,
+          confirm: () => act("confirmPython"),
+          cancel: () => {
+            setPending(null);
+            void api("cancelPython", undefined, pending.ticket).catch(() => {});
+          },
+        }),
       h(
         "header",
         {
@@ -567,6 +690,9 @@ export function LensPanel({ t, api, close }) {
                       ),
                     ),
                   ),
+                  !active &&
+                    needsPython &&
+                    h("p", { role: "status" }, t("pythonHint")),
                   report,
                   !active &&
                     settings.startMode === "activity" &&
@@ -587,7 +713,7 @@ export function LensPanel({ t, api, close }) {
                         "button",
                         {
                           style: buttonStyle,
-                          disabled: busy || !data,
+                          disabled: busy || !data || needsPython,
                           onClick: () => act("check"),
                         },
                         t("check"),
@@ -596,7 +722,7 @@ export function LensPanel({ t, api, close }) {
                       "button",
                       {
                         style: buttonStyle,
-                        disabled: busy || !data,
+                        disabled: busy || !data || !settings.python.trim(),
                         onClick: () => act("save"),
                       },
                       t("save"),
@@ -606,7 +732,7 @@ export function LensPanel({ t, api, close }) {
                         "button",
                         {
                           style: accent,
-                          disabled: busy || !data || active,
+                          disabled: busy || !data || active || needsPython,
                           onClick: () => act("start"),
                         },
                         t("start"),
@@ -672,9 +798,9 @@ export async function apply(ctx) {
       opened = false;
       for (const listener of listeners) listener(opened);
     };
-    const api = async (action, settings) => {
+    const api = async (action, settings, ticket) => {
       const response = await scope.remote.trainingLens.control(
-        JSON.stringify({ action, ...(settings ? { settings } : {}) }),
+        JSON.stringify({ action, settings, ticket }),
       );
       if (!response.ok) throw response.error;
       const result = JSON.parse(response.value);

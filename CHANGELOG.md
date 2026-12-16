@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.1
+
+- Restrict checks and dashboard launches to the Python interpreter saved in the DSH profile. Remove the interpreter parameter from the conversation tool.
+- Require an absolute path and explicit confirmation in the owner launcher when setting or changing Python. Cancelled, expired, replaced and used confirmations cannot apply changes.
+- Keep valid saved absolute paths and log settings. If you used a command such as `python`, enter its absolute path before checking or starting. The offline demo still requires no Python.
+
 ## 0.3.0
 
 This release includes the launcher work from the 0.2 development cycle. Users of 0.1.0 can upgrade directly to 0.3.0.

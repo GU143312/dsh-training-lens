@@ -17,6 +17,7 @@ jobs:
           node-version: '24.24.0'
           cache: npm
       - uses: actions/setup-python@v5
+        id: python
         with:
           python-version: '3.11'
       - run: npm ci --ignore-scripts
@@ -26,7 +27,7 @@ jobs:
       - run: npm run check
       - run: npm test
         env:
-          TRAINING_LENS_TEST_PYTHON: python
+          TRAINING_LENS_TEST_PYTHON: ${{ steps.python.outputs.python-path }}
       - run: python -m unittest discover -s tests -p "test_*.py" -v
       - run: node --check python/web/app.js
       - run: npm pack --dry-run

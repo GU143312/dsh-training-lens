@@ -66,7 +66,7 @@ test("DSH registration uses the canonical tool output contract and cleans up", a
 test("plugin configuration validates port and fills defaults", () => {
   const parsed = Config({});
   assert.equal(parsed.port, 0);
-  assert.equal(parsed.python, "python");
+  assert.equal(parsed.python, "");
   assert.throws(() => Config({ port: -1 }));
 });
 
@@ -84,7 +84,7 @@ test("invalid paths and missing interpreters fail without a shell or a leaked ch
         logdir: dir,
         python: "nonexistent-training-lens-python",
       }),
-      /Cannot start Python/,
+      /absolute Python/,
     );
     assert.equal((await manager.run("status")).state, "stopped");
   } finally {
