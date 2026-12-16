@@ -101,6 +101,7 @@ export function recommend(tags, scene = "general") {
       trainLoss,
       episodes,
       throughput,
+      choose((m, n) => /\b(learning rate|lr)\b/.test(n)),
     ],
     rl: [
       evalReward,
@@ -160,6 +161,24 @@ export function normalizeView(raw) {
         .slice(-64),
     ),
     smooth: ["0", "0.6", "0.9"].includes(obj.smooth) ? obj.smooth : "0",
+    recentSteps:
+      Number.isSafeInteger(obj.recentSteps) &&
+      obj.recentSteps > 0 &&
+      obj.recentSteps <= 1e12
+        ? obj.recentSteps
+        : 4000,
+    rules: Array.isArray(obj.rules)
+      ? obj.rules
+          .filter(
+            (r) =>
+              r &&
+              tag(r.tag) &&
+              ["above", "below"].includes(r.op) &&
+              Number.isFinite(r.limit),
+          )
+          .slice(-32)
+          .map(({ tag, op, limit }) => ({ tag, op, limit }))
+      : [],
   };
 }
 export function resolveView(view, tags) {

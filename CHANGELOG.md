@@ -2,18 +2,17 @@
 
 ## 0.3.0
 
-- Scenario presets for general monitoring, reinforcement learning, supervised learning / fine-tuning and sampling performance, plus a custom view.
-- Searchable, grouped metric library and up to six pinned cards, each with its own recorded step and timestamp.
-- Explicit current-run scalar/evaluation counts and missing-evaluation guidance; independent runs are never combined.
-- Per-run browser preferences for metrics, objectives and smoothing; manual choices survive refreshes, while automatic suggestions can adopt late evaluation metrics.
-- Main metric statistics are expandable so focus cards and trends appear first. Name-based recommendations never infer an improvement direction or create absent metrics.
+This release includes the launcher work from the 0.2 development cycle. Users of 0.1.0 can upgrade directly to 0.3.0.
 
-## 0.2.0
+- Open Training Lens from the DSH sidebar or plugin details. Explore five offline examples before connecting a log directory.
+- Check the Python interpreter, TensorBoard and event files before starting. Save settings per profile and start manually, on launch or on log activity.
+- View training and validation curves together, or split metrics with different units. Locate extremes, inspect original steps and see the next change after an extreme.
+- Compare the same tag across up to three runs. Statistics use the original samples. Differences use exact shared steps with finite values and matching axes.
+- Pick a scenario, search metrics and pin up to six cards. Page alerts flag missing or non-finite data, stale logs and user-defined thresholds.
+- Export Markdown, JSON or PNG. Ask `training_lens` to `check`, list `runs` or `metrics`, and `analyze` a range. Analysis results omit raw series, the absolute log root and training configuration.
+- Update the development SDK to DSH 0.3.0-rc.2. Add a local Headless test that uses scripted model responses.
 
-- DSH sidebar and plugin-detail launcher with saved Python/log-directory settings, start/view/stop controls and an embedded local dashboard.
-- Optional startup with DSH or on TensorBoard event-file activity; no trainer changes or dependency installation.
-- Settings persist per profile outside the package; manual stop pauses automatic startup for the current session.
-- Strict DSH Remote control contract, loopback-only dashboard framing and explicit remote-host forwarding guidance.
+For upgrade instructions, see the [English](README.md#install-or-update) or [Chinese](README.zh-CN.md#安装与更新) guide. Tarball users can switch to the npm package name to receive version checks.
 
 ## 0.1.0
 

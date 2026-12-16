@@ -1,7 +1,7 @@
 {
   "name": "dsh-training-lens",
   "version": "0.3.0",
-  "description": "Training Lens · 训练视窗 — a local, read-only TensorBoard scalar dashboard for DeepSeek Harness.",
+  "description": "Training Lens · 训练视窗 — compare training and validation curves, pinpoint changes and review TensorBoard runs locally in DeepSeek Harness.",
   "type": "module",
   "main": "src/index.js",
   "exports": {
@@ -9,12 +9,13 @@
     "./package.json": "./package.json",
     "./client": "./dist/client.js",
     "./typert": "./src/wire.js",
-    "./remote": "./src/wire.js"
+    "./remote": "./src/wire.js",
+    "./icon": "./icon.svg"
   },
   "files": [
     "src/*.js",
     "dist/client.js",
-    "python/server.py",
+    "python/*.py",
     "python/web/*.js",
     "python/web/*.html",
     "python/web/*.css",
@@ -23,7 +24,12 @@
     "README.md",
     "README.zh-CN.md",
     "LICENSE",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "icon.svg",
+    "docs/cover.png",
+    "docs/cover.en.png",
+    "docs/VALIDATION.md",
+    "docs/preview.png"
   ],
   "license": "MIT",
   "author": "GU143312",
@@ -50,7 +56,15 @@
     "tensorboard",
     "training",
     "monitoring",
-    "visualization"
+    "visualization",
+    "loss",
+    "validation",
+    "reward",
+    "fine-tuning",
+    "reinforcement-learning",
+    "训练曲线",
+    "微调",
+    "强化学习"
   ],
   "repository": {
     "type": "git",
@@ -64,24 +78,28 @@
     "access": "public"
   },
   "peerDependencies": {
-    "@deepseek-ai/dsh-tools": ">=0.2.1-rc.2 <0.3.0",
-    "@deepseek-ai/dsh-typert-protocol": ">=0.2.1-rc.2 <0.3.0"
+    "@deepseek-ai/dsh-tools": ">=0.2.1-rc.2 <0.3.0 || 0.2.2-rc.1 || 0.2.2-rc.5 || 0.3.0-rc.2",
+    "@deepseek-ai/dsh-typert-protocol": ">=0.2.1-rc.2 <0.3.0 || 0.2.2-rc.1 || 0.2.2-rc.5 || 0.3.0-rc.2"
   },
   "dependencies": {
     "@deepseek-ai/schemastery": "^3.18.4"
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "4.0.5",
-    "@deepseek-ai/dsh-api-gateway": "0.2.1-rc.2",
-    "@deepseek-ai/dsh-tools": "0.2.1-rc.2",
-    "@deepseek-ai/dsh-typert-registry": "0.2.1-rc.2",
+    "@deepseek-ai/cordis": "4.2.1",
+    "@deepseek-ai/dsh-api-gateway": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-tools": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-typert-protocol": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-typert-registry": "0.3.0-rc.2",
     "esbuild": "0.25.12",
     "prettier": "3.6.2"
   },
   "scripts": {
     "build": "node scripts/build-client.js",
+    "demo": "node scripts/build-client.js --demo",
     "test": "node --test tests/*.test.js",
+    "test:host": "node scripts/test-dsh.js",
     "check": "node scripts/check-package.js",
     "prepack": "npm run build && npm run check && npm test"
-  }
+  },
+  "icon": "./icon.svg"
 }

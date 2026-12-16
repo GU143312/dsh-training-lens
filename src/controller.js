@@ -113,6 +113,18 @@ export class LensController {
       await this.ready;
       if (this.closed) throw new Error("Training Lens has been unloaded.");
       if (action === "status") return this.status();
+      if (action === "check") {
+        const settings = args.settings
+          ? validateSettings(args.settings)
+          : {
+              ...this.settings,
+              python: args.python ?? this.settings.python,
+              logdir: args.logdir ?? this.settings.logdir,
+            };
+        return this.manager.run("check", settings);
+      }
+      if (["runs", "metrics", "analyze"].includes(action))
+        return this.manager.run(action, args);
       this.error = null;
       if (action === "stop") {
         this.paused = true;

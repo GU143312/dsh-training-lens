@@ -10,6 +10,7 @@ export class TrainingLensService extends TypertRemoteService {
       const data = JSON.parse(request);
       if (
         !data ||
+        !["start", "status", "stop", "check", "save"].includes(data.action) ||
         typeof data !== "object" ||
         Array.isArray(data) ||
         Object.keys(data).some((key) => !["action", "settings"].includes(key))
