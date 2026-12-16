@@ -2,7 +2,7 @@
 // prompt and an isolated test working directory. A canned reply drives each tool.
 import { createServer } from "node:http";
 import { resolve, join } from "node:path";
-import { mkdtemp, mkdir, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { execFile } from "node:child_process";
@@ -68,7 +68,12 @@ async function verify(root) {
     metric: "validation/loss",
     windowSteps: 5000,
   };
-  const sample = { logdir, python };
+  // The interpreter is a trusted profile setting, never a model argument.
+  await writeFile(
+    join(home, "profiles", "headless", "cordis.patch.yml"),
+    JSON.stringify([{ id: "training-lens", config: { python } }]) + "\n",
+  );
+  const sample = { logdir };
   const sequence = [
     { action: "check", ...sample },
     { action: "start", ...sample },

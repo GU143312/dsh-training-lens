@@ -149,7 +149,24 @@ var copy = {
     "TensorBoard \u65E5\u5FD7\u76EE\u5F55\uFF08\u7EDD\u5BF9\u8DEF\u5F84\uFF09",
     "TensorBoard log directory (absolute path)"
   ],
-  python: ["\u8BAD\u7EC3\u73AF\u5883 Python", "Training environment Python"],
+  python: ["Python \u89E3\u91CA\u5668\u7EDD\u5BF9\u8DEF\u5F84", "Absolute Python interpreter path"],
+  pythonHint: [
+    "\u8BF7\u8F93\u5165\u8BAD\u7EC3\u73AF\u5883\u4E2D\u53EF\u4FE1\u7684 Python \u53EF\u6267\u884C\u6587\u4EF6\u5B8C\u6574\u8DEF\u5F84\u3002\u786E\u8BA4\u5E76\u4FDD\u5B58\u540E\u624D\u80FD\u68C0\u67E5\u6216\u542F\u52A8\u3002",
+    "Enter the full path to a trusted Python executable. Confirm and save it before checking or starting."
+  ],
+  confirmTitle: ["\u4F7F\u7528\u8FD9\u4E2A Python \u89E3\u91CA\u5668\uFF1F", "Use this Python interpreter?"],
+  previous: ["\u5F53\u524D\u89E3\u91CA\u5668", "Current interpreter"],
+  proposed: ["\u5C06\u4F7F\u7528\u7684\u89E3\u91CA\u5668", "New interpreter"],
+  confirmNote: [
+    "\u4FDD\u5B58\u540E\uFF0C\u73AF\u5883\u68C0\u67E5\u548C\u770B\u677F\u4F1A\u5728 DSH \u4E3B\u673A\u4E0A\u8FD0\u884C\u6B64\u6587\u4EF6\u3002\u8BF7\u6838\u5BF9\u5B8C\u6574\u8DEF\u5F84\uFF0C\u53EA\u4F7F\u7528\u4F60\u4FE1\u4EFB\u7684\u73AF\u5883\u3002",
+    "Checks and the dashboard will run this file on the DSH host. Review the full path and use only an environment you trust."
+  ],
+  immediate: [
+    "\u4FDD\u5B58\u540E\u5C06\u7ACB\u5373\u542F\u52A8\u770B\u677F\u3002",
+    "Saving will start the dashboard immediately."
+  ],
+  confirm: ["\u786E\u8BA4\u5E76\u4FDD\u5B58", "Confirm and save"],
+  cancel: ["\u53D6\u6D88", "Cancel"],
   mode: ["\u81EA\u52A8\u542F\u52A8", "Automatic startup"],
   manual: ["\u624B\u52A8\u542F\u52A8", "Manual"],
   startup: ["\u968F DSH \u542F\u52A8", "When DSH starts"],
@@ -214,7 +231,7 @@ var inputStyle = {
   color: "inherit",
   font: "inherit"
 };
-var defaults = { python: "python", logdir: "", port: 0, startMode: "manual" };
+var defaults = { python: "", logdir: "", port: 0, startMode: "manual" };
 function dashboardUrl(value) {
   try {
     const url = new URL(value);
@@ -223,11 +240,91 @@ function dashboardUrl(value) {
     return null;
   }
 }
+function PythonConfirmation({ pending, t, confirm, cancel, accent }) {
+  const dialog = (0, import_react.useRef)(null);
+  (0, import_react.useEffect)(() => {
+    const element = dialog.current;
+    element.showModal();
+    return () => element.close();
+  }, []);
+  const { previous, settings } = pending;
+  const pathStyle = {
+    display: "block",
+    padding: 10,
+    marginTop: 5,
+    borderRadius: 8,
+    background: "#789a9a1f",
+    whiteSpace: "pre-wrap",
+    overflowWrap: "anywhere",
+    direction: "ltr",
+    unicodeBidi: "isolate"
+  };
+  return h(
+    "dialog",
+    {
+      ref: dialog,
+      "aria-label": t("confirmTitle"),
+      onCancel: (event) => {
+        event.preventDefault();
+        cancel();
+      },
+      onKeyDown: (event) => event.stopPropagation(),
+      style: {
+        maxWidth: "min(490px, 84vw)",
+        padding: 22,
+        borderRadius: 16,
+        boxSizing: "border-box",
+        color: "inherit",
+        background: "var(--bg-primary, Canvas)",
+        border: "1px solid #7f8b9b66",
+        boxShadow: "0 15px 60px #0005",
+        lineHeight: 1.55
+      }
+    },
+    h("h3", { style: { marginTop: 0 } }, t("confirmTitle")),
+    previous && h("p", null, t("previous"), h("code", { style: pathStyle }, previous)),
+    h(
+      "p",
+      null,
+      t("proposed"),
+      h("code", { style: pathStyle }, settings.python)
+    ),
+    h("p", null, t("confirmNote")),
+    settings.startMode !== "manual" && h(
+      "p",
+      null,
+      t(settings.startMode === "startup" ? "immediate" : "activityHint")
+    ),
+    h(
+      "div",
+      {
+        style: {
+          display: "flex",
+          gap: 10,
+          justifyContent: "flex-end",
+          flexWrap: "wrap"
+        }
+      },
+      h(
+        "button",
+        { type: "button", style: buttonStyle, onClick: cancel },
+        t("cancel")
+      ),
+      h(
+        "button",
+        { type: "button", style: accent, onClick: confirm },
+        t("confirm")
+      )
+    )
+  );
+}
 function LensPanel({ t, api, close }) {
   const [data, setData] = (0, import_react.useState)(null), [settings, setSettings] = (0, import_react.useState)(defaults);
   const [error, setError] = (0, import_react.useState)(""), [notice, setNotice] = (0, import_react.useState)("");
   const [busy, setBusy] = (0, import_react.useState)(false);
   const [page, setPage] = (0, import_react.useState)("home"), [checks, setChecks] = (0, import_react.useState)(null), [checking, setChecking] = (0, import_react.useState)(false);
+  const [pending, setPending] = (0, import_react.useState)(null);
+  const needsPython = !settings.python.trim() || settings.python.trim() !== data?.settings.python;
   const [expanded, setExpanded] = (0, import_react.useState)(false);
   const sample = page === "example";
   const live = (0, import_react.useRef)(true), busyRef = (0, import_react.useRef)(false), loaded = (0, import_react.useRef)(false), closeButton = (0, import_react.useRef)(null);
@@ -258,13 +355,22 @@ function LensPanel({ t, api, close }) {
     };
   }, [api]);
   async function act(action) {
+    if (busyRef.current) return;
     busyRef.current = true;
     setBusy(true);
     setError("");
     setNotice("");
     try {
       let result;
-      if (action === "check" || action === "start" || action === "save" && settings.startMode === "startup" && !active) {
+      if (action === "save" && needsPython) {
+        const proposal = await api("preparePython", settings);
+        if (live.current) setPending(proposal);
+        return;
+      }
+      if (action === "confirmPython") {
+        setPending(null);
+        result = await api("confirmPython", void 0, pending.ticket);
+      } else if (action === "check" || action === "start" || action === "save" && settings.startMode === "startup" && !active) {
         setChecking(true);
         const report2 = await api("check", { ...settings, startMode: "manual" });
         if (!live.current) return;
@@ -274,7 +380,8 @@ function LensPanel({ t, api, close }) {
       }
       if (action === "save" || action === "start")
         result = await api("save", settings);
-      if (action !== "save") result = await api(action);
+      if (action !== "save" && action !== "confirmPython")
+        result = await api(action);
       if (live.current) {
         setData(result);
         if (result.state === "running") {
@@ -283,7 +390,8 @@ function LensPanel({ t, api, close }) {
           setExpanded(false);
         }
         setSettings(result.settings);
-        if (action === "save") setNotice(t("saved"));
+        if (action === "save" || action === "confirmPython")
+          setNotice(t("saved"));
       }
     } catch (err) {
       if (live.current) setError(err.message);
@@ -458,6 +566,17 @@ function LensPanel({ t, api, close }) {
           fontSize: 14
         }
       },
+      pending && h(PythonConfirmation, {
+        pending,
+        t,
+        accent,
+        confirm: () => act("confirmPython"),
+        cancel: () => {
+          setPending(null);
+          void api("cancelPython", void 0, pending.ticket).catch(() => {
+          });
+        }
+      }),
       h(
         "header",
         {
@@ -586,6 +705,7 @@ function LensPanel({ t, api, close }) {
               )
             )
           ),
+          !active && needsPython && h("p", { role: "status" }, t("pythonHint")),
           report,
           !active && settings.startMode === "activity" && h("p", null, t("activityHint")),
           h(
@@ -603,7 +723,7 @@ function LensPanel({ t, api, close }) {
               "button",
               {
                 style: buttonStyle,
-                disabled: busy || !data,
+                disabled: busy || !data || needsPython,
                 onClick: () => act("check")
               },
               t("check")
@@ -612,7 +732,7 @@ function LensPanel({ t, api, close }) {
               "button",
               {
                 style: buttonStyle,
-                disabled: busy || !data,
+                disabled: busy || !data || !settings.python.trim(),
                 onClick: () => act("save")
               },
               t("save")
@@ -621,7 +741,7 @@ function LensPanel({ t, api, close }) {
               "button",
               {
                 style: accent,
-                disabled: busy || !data || active,
+                disabled: busy || !data || active || needsPython,
                 onClick: () => act("start")
               },
               t("start")
@@ -674,9 +794,9 @@ async function apply(ctx) {
       opened = false;
       for (const listener of listeners) listener(opened);
     };
-    const api = async (action, settings) => {
+    const api = async (action, settings, ticket) => {
       const response = await scope.remote.trainingLens.control(
-        JSON.stringify({ action, ...settings ? { settings } : {} })
+        JSON.stringify({ action, settings, ticket })
       );
       if (!response.ok) throw response.error;
       const result = JSON.parse(response.value);

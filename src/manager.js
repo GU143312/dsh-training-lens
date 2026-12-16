@@ -11,25 +11,44 @@ const serverPath = fileURLToPath(
 );
 const invoke = promisify(execFile);
 const pythonArgs = ["-E", "-B", "-X", "utf8", serverPath];
-function validatePython(python) {
+// Never resolve an interpreter via PATH or turn a venv symlink into its base Python.
+export function isInterpreterPath(value) {
   if (
-    typeof python !== "string" ||
-    python.length > 4096 ||
-    /[\x00-\x1f]/.test(python) ||
-    (!isAbsolute(python) && basename(python) !== python) ||
-    !/^(?:python(?:\d+(?:\.\d+)?)?t?|py|pypy3?)(?:\.exe)?$/i.test(
-      basename(python),
-    )
+    typeof value !== "string" ||
+    value.length > 4096 ||
+    /[\x00-\x1f\x7f-\x9f\u2028-\u202e\u2066-\u2069]/.test(value) ||
+    !isAbsolute(value)
+  )
+    return false;
+  if (
+    process.platform === "win32" &&
+    (!/^[a-z]:[\\/]/i.test(value) ||
+      !/\.exe$/i.test(value) ||
+      /[:*?"<>|]/.test(value.slice(2)))
+  )
+    return false;
+  return (
+    !/[\\/]$/.test(value) &&
+    /^(?:python(?:\d+(?:\.\d+)?)?t?|pypy3?)(?:\.exe)?$/i.test(basename(value))
+  );
+}
+
+function configuredPython(config, args) {
+  if (
+    "python" in args ||
+    "settings" in args ||
+    !isInterpreterPath(config.python)
   )
     throw new Error(
-      "Cannot start Python. Use python, python3, py or an absolute Python interpreter path without arguments.",
+      "Save a trusted absolute Python path in Training Lens first. / 请先在训练视窗中保存可信 Python 解释器的绝对路径。",
     );
+  return config.python;
 }
 
 export class MonitorManager {
   constructor(config = {}) {
     this.config = {
-      python: "python",
+      python: "",
       port: 0,
       staleSeconds: 120,
       startupTimeoutMs: 60000,
@@ -38,6 +57,11 @@ export class MonitorManager {
     this.current = null;
     this.queue = Promise.resolve();
     this.closed = false;
+  }
+
+  // Only the controller calls this after loading or committing profile settings.
+  setPython(path) {
+    this.config.python = path;
   }
 
   run(operation, args = {}) {
@@ -56,9 +80,8 @@ export class MonitorManager {
   }
 
   async check(args) {
-    const python = args.python ?? this.config.python;
+    const python = configuredPython(this.config, args);
     const logdir = args.logdir ?? this.config.logdir;
-    validatePython(python);
     if (
       logdir &&
       (typeof logdir !== "string" ||
@@ -134,11 +157,10 @@ export class MonitorManager {
     const root = await realpath(logdir);
     if (!(await stat(root)).isDirectory())
       throw new Error("The log path must be a directory.");
-    const python = args.python || this.config.python;
-    validatePython(python);
     const port = args.port ?? this.config.port;
     if (!Number.isInteger(port) || port < 0 || port > 65535)
       throw new Error("Port must be 0 (automatic) or 1–65535.");
+    const python = configuredPython(this.config, args);
     if (this.current) {
       if (
         this.current.root === root &&

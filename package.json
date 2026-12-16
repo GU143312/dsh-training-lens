@@ -1,6 +1,6 @@
 {
   "name": "dsh-training-lens",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Training Lens · 训练视窗 — compare training and validation curves, pinpoint changes and review TensorBoard runs locally in DeepSeek Harness.",
   "type": "module",
   "main": "src/index.js",

@@ -34,6 +34,22 @@ test("the chat tool cannot change saved settings and does not expose profile pat
   const { call, dispose, api } = registered({ logdir: dir });
   try {
     assert.equal(api.name, "training_lens");
+    assert.equal(Object.hasOwn(api.parameters, "python"), false);
+    for (const action of ["check", "start"]) {
+      const override = join(dir, "python.exe");
+      for (const extra of [
+        { python: override },
+        { settings: { python: override } },
+        { ticket: "impostor" },
+      ]) {
+        const out = await call(action, extra);
+        assert.equal(out.state, "error");
+        assert.doesNotMatch(JSON.stringify(out), /lens-private-/);
+      }
+    }
+    for (const action of ["preparePython", "confirmPython"]) {
+      await assert.rejects(call(action), { code: "INVALID_ARGS" });
+    }
     const status = await call("status");
     assert.equal(status.state, "stopped");
     assert.equal(status.settings, undefined);
@@ -147,10 +163,18 @@ test(
           .directory,
         "missing",
       );
-      assert.equal(
-        (await manager.run("check", { python: join(root, "python") })).error,
-        "pythonMissing",
+      const other = join(root, "python.exe");
+      await assert.rejects(
+        manager.run("check", { python: other }),
+        /absolute Python/,
       );
+      await assert.rejects(
+        manager.run("start", { logdir: root, python: other }),
+        /absolute Python/,
+      );
+      const missing = new MonitorManager({ python: other });
+      assert.equal((await missing.run("check")).error, "pythonMissing");
+      await missing.dispose();
       const file = join(root, "not an event");
       await writeFile(file, "a");
       assert.equal(

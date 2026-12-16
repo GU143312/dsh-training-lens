@@ -6,7 +6,9 @@ Compare training and validation curves **inside DeepSeek Harness (DSH)**. Point 
 
 ![Training loss fell. Did validation loss? Synthetic curves on independent scales.](docs/cover.en.png)
 
-**Upgrading from 0.1.0?** Stop the old dashboard and keep a copy of your Python and log directory settings. In the same DSH profile, refresh **Plugins → Installed**, open **Training Lens**, check versions, and confirm **Update to 0.3.0**. Restart if prompted and check the installed version. If you used a GitHub tarball, a Git tag or a local folder, switch to the npm package below.
+**Upgrading from 0.1.0 or 0.3.0?** Stop the old dashboard and keep a copy of your Python and log directory settings. In the same DSH profile, refresh **Plugins → Installed**, open **Training Lens**, check versions, and confirm **Update to 0.3.1**. Restart if prompted and check the installed version. If you used a GitHub tarball, a Git tag or a local folder, switch to the npm package below.
+
+**New in 0.3.1** · [Review your interpreter setting](#configuration) if you used a bare command such as `python`.
 
 ## See it in 30 seconds
 
@@ -20,12 +22,12 @@ A single increase is insufficient evidence of overfitting. An extreme says nothi
 
 ## Install or update
 
-**Desktop** — Add `dsh-training-lens` by package name in Plugins, or search Discover if you have the [community index](https://dshopen.org/index.json) enabled. Check that the offered version is 0.3.0. The standalone npm CLI cannot manage the desktop app's `desktop` profile.
+**Desktop** — Add `dsh-training-lens` by package name in Plugins, or search Discover if you have the [community index](https://dshopen.org/index.json) enabled. Check that the offered version is 0.3.1. The standalone npm CLI cannot manage the desktop app's `desktop` profile.
 
 **DSH Web** — Run this command in the same profile as before. Restart `dsh web` and refresh the page. For other CLI profiles, replace `web` with the profile name.
 
 ```sh
-dsh plugin --profile web add dsh-training-lens@0.3.0
+dsh plugin --profile web add dsh-training-lens@0.3.1
 ```
 
 [npm versions](https://www.npmjs.com/package/dsh-training-lens?activeTab=versions) · [GitHub downloads and release notes](https://github.com/GU143312/dsh-training-lens/releases)
@@ -47,7 +49,7 @@ Open `artifacts/Training-Lens-demo.html` for a self-contained demo. You can also
 ## Connect TensorBoard
 
 1. Find a directory containing `events.out.tfevents.*`. To compare runs select their common parent. Training text, CSV files and checkpoints alone do not contain TensorBoard scalar events.
-2. Choose **Open my logs**. Enter the absolute directory and a trusted Python 3.10+ interpreter containing TensorBoard. Use a full executable path such as your environment's `.venv/bin/python` or `.venv\Scripts\python.exe`, or a name like `python`, `python3` or `py`, without arguments.
+2. Choose **Open my logs**. Enter the log directory and an absolute path to a trusted Python 3.10+ executable with TensorBoard on the DSH host, e.g. `/opt/train/.venv/bin/python` or `D:\train\.venv\Scripts\python.exe`. Select **Save settings**, verify the path and choose **Confirm and save**. Stop an active dashboard before switching. Startup mode launches the dashboard upon confirmation.
 3. **Check environment** checks the Python version, imports TensorBoard and checks directory access and event files. The directory scan inspects at most 10,000 entries and 16 levels. Finding files does not guarantee that scalar values have been written. **Start and view** checks before starting. An empty directory can receive future writes.
 4. If needed, use `python -m pip install -r requirements.txt` with the chosen interpreter. The plugin never installs Python dependencies.
 
@@ -73,7 +75,7 @@ python python/server.py --logdir /absolute/path/to/runs --port 6008
 
 ## Conversation tool
 
-> Use training_lens to check and open my TensorBoard logs in [absolute directory] with [Python executable].
+> Use training_lens to check and open my TensorBoard logs in [absolute directory] using the configured interpreter.
 
 > List the runs and tags. For [run], compare validation/loss with train/loss over the last 5,000 steps. When was the first higher validation value after the minimum? Cite the observed steps and any missing data.
 
@@ -81,8 +83,8 @@ python python/server.py --logdir /absolute/path/to/runs --port 6008
 
 | `training_lens` action | Inputs and behavior |
 | --- | --- |
-| `check` | Optional `python` and `logdir` overrides. No dashboard or installation. |
-| `start` | Use saved settings or supply `logdir`, `python` and optional `port`. Returns the local URL. |
+| `check` | Uses the saved interpreter and an optional `logdir`. No dashboard or installation. |
+| `start` | Use saved settings or supply `logdir` and optional `port`. Returns the local URL. |
 | `status`, `stop` | Inspect or stop only this plugin's dashboard. |
 | `runs` | List observed run IDs by descending latest event-file modification time. |
 | `metrics` | List tags for `run`. Specify the run explicitly when several exist. Lists return up to 25 items and accept the returned `nextOffset` as `offset`. |
@@ -93,6 +95,8 @@ Listing and analysis require the plugin's own running dashboard. Points are `[st
 **Privacy.** The dashboard reads the selected log tree locally. The offline demo has no network access. Conversation prompts and tool results may go to your configured model provider. Analyses contain run names, tags and aggregate values. They omit raw series, absolute root paths and training configuration. Paths you type in chat are still part of the conversation. Use the dashboard alone for on-device review.
 
 ## Configuration
+
+Only the DSH owner can use the launcher settings. The conversation tool cannot select a Python executable. Existing valid absolute paths are retained. After upgrading from a bare command like `python`, `python3` or `py`, set an absolute path once. Checks and automatic starts stay paused until then. The log directory and other preferences are preserved.
 
 Optional defaults in the profile's `cordis.patch.yml` are shown below.
 

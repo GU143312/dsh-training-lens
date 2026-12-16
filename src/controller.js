@@ -1,7 +1,7 @@
 import { readFile, writeFile, rename, mkdir, rm } from "node:fs/promises";
 import { dirname, isAbsolute } from "node:path";
 import { randomUUID } from "node:crypto";
-import { MonitorManager } from "./manager.js";
+import { MonitorManager, isInterpreterPath } from "./manager.js";
 import { ActivityWatcher } from "./activity.js";
 
 export function validateSettings(value) {
@@ -11,7 +11,7 @@ export function validateSettings(value) {
   if (Object.keys(value).some((key) => !allowed.includes(key)))
     throw new Error("Unknown setting.");
   const settings = {
-    python: "python",
+    python: "",
     logdir: "",
     port: 0,
     startMode: "manual",
@@ -26,8 +26,10 @@ export function validateSettings(value) {
       throw new Error(`Invalid ${field}.`);
     settings[field] = settings[field].trim();
   }
-  if (!settings.python)
-    throw new Error("Specify the training environment Python executable.");
+  if (settings.python && !isInterpreterPath(settings.python))
+    throw new Error(
+      "Enter a trusted absolute Python path without arguments. / 请填写可信 Python 的绝对路径，不带命令行参数。",
+    );
   if (settings.logdir && !isAbsolute(settings.logdir))
     throw new Error(
       "Use an absolute log directory. / 请使用日志目录的绝对路径。",
@@ -47,18 +49,31 @@ export function validateSettings(value) {
   return settings;
 }
 
+// A legacy PATH alias must not silently select an executable on upgrade.
+function loadSettings(saved) {
+  if (
+    saved &&
+    typeof saved === "object" &&
+    !Array.isArray(saved) &&
+    !isInterpreterPath(saved.python)
+  ) {
+    return validateSettings({ ...saved, python: "" });
+  }
+  return validateSettings(saved);
+}
+
 export class LensController {
   constructor(
     config = {},
     { stateFile, manager, watchIntervalMs = 5000 } = {},
   ) {
-    this.settings = validateSettings({
-      python: config.python || "python",
+    this.settings = loadSettings({
+      python: config.python || "",
       logdir: config.logdir || "",
       port: config.port ?? 0,
       startMode: config.startMode || "manual",
     });
-    this.manager = manager || new MonitorManager(config);
+    this.manager = manager || new MonitorManager({ ...config, python: "" });
     Object.assign(this, {
       stateFile,
       watchIntervalMs,
@@ -73,7 +88,7 @@ export class LensController {
     try {
       if (this.stateFile) {
         try {
-          this.settings = validateSettings(
+          this.settings = loadSettings(
             JSON.parse(await readFile(this.stateFile, "utf8")),
           );
         } catch (error) {
@@ -81,23 +96,34 @@ export class LensController {
             throw new Error(`Cannot load saved settings: ${error.message}`);
         }
       }
+      this.manager.setPython(this.settings.python);
       if (!this.closed) await this.arm();
     } catch (error) {
       this.error = error.message;
     }
   }
+  launchOptions(args = {}) {
+    if (!this.settings.python)
+      throw new Error(
+        "Save a trusted absolute Python path in Training Lens first. / 请先在训练视窗中保存可信 Python 解释器的绝对路径。",
+      );
+    return {
+      logdir: args.logdir ?? this.settings.logdir,
+      port: args.port ?? this.settings.port,
+    };
+  }
   async arm() {
     this.watcher?.stop();
     this.watcher = null;
-    if (this.closed || this.paused) return;
+    if (this.closed || this.paused || !this.settings.python) return;
     if (this.settings.startMode === "startup")
-      await this.manager.run("start", this.settings);
+      await this.manager.run("start", this.launchOptions());
     if (this.settings.startMode === "activity") {
       this.watcher = new ActivityWatcher(
         this.settings.logdir,
         async () => {
           if (this.closed || this.paused) return;
-          await this.manager.run("start", this.settings);
+          await this.manager.run("start", this.launchOptions());
           this.error = null;
         },
         (error) => {
@@ -112,29 +138,63 @@ export class LensController {
     const task = this.queue.then(async () => {
       await this.ready;
       if (this.closed) throw new Error("Training Lens has been unloaded.");
+      if (
+        "python" in args ||
+        ("settings" in args &&
+          !["check", "save", "preparePython"].includes(action))
+      )
+        throw new Error("Interpreter overrides are not allowed.");
       if (action === "status") return this.status();
+      if (action === "cancelPython") {
+        if (this.pending?.ticket === args.ticket) this.pending = null;
+        return null;
+      }
       if (action === "check") {
-        const settings = args.settings
-          ? validateSettings(args.settings)
-          : {
-              ...this.settings,
-              python: args.python ?? this.settings.python,
-              logdir: args.logdir ?? this.settings.logdir,
-            };
-        return this.manager.run("check", settings);
+        const draft = args.settings ? validateSettings(args.settings) : null;
+        if (draft && draft.python !== this.settings.python)
+          throw new Error(
+            "Confirm and save the interpreter in Training Lens first. / 请先确认并保存解释器。",
+          );
+        return this.manager.run("check", this.launchOptions(draft || args));
       }
       if (["runs", "metrics", "analyze"].includes(action))
         return this.manager.run(action, args);
       this.error = null;
       if (action === "stop") {
+        this.pending = null;
         this.paused = true;
         this.watcher?.stop();
         this.watcher = null;
         await this.manager.run("stop");
       } else if (action === "start") {
-        await this.manager.run("start", { ...this.settings, ...args });
-      } else if (action === "save") {
-        const settings = validateSettings(args.settings);
+        await this.manager.run("start", this.launchOptions(args));
+      } else if (["save", "preparePython", "confirmPython"].includes(action)) {
+        // A confirmation consumes a short-lived, host-owned snapshot. The client
+        // cannot change the path, directory or auto-start mode in the second call.
+        const pending = this.pending;
+        this.pending = null;
+        let settings;
+        if (action === "confirmPython") {
+          if (
+            !pending ||
+            args.ticket !== pending.ticket ||
+            Date.now() >= pending.expires
+          )
+            throw new Error(
+              "Confirmation expired. Save again. / 确认已失效，请重新保存。",
+            );
+          settings = pending.settings;
+        } else {
+          settings = validateSettings(args.settings);
+          if (action === "save" && settings.python !== this.settings.python)
+            throw new Error(
+              "Confirm the Python change first. / 请先确认更改 Python。",
+            );
+        }
+        if (!settings.python)
+          throw new Error(
+            "Specify an absolute Python path. / 请填写 Python 绝对路径。",
+          );
         const active = await this.manager.run("status");
         if (
           active.state !== "stopped" &&
@@ -145,6 +205,15 @@ export class LensController {
           throw new Error(
             "Stop the dashboard before changing its directory, Python or port. / 请先停止监控再更改目录、Python 或端口。",
           );
+        if (action === "preparePython") {
+          const ticket = randomUUID();
+          this.pending = { ticket, settings, expires: Date.now() + 120000 };
+          return {
+            ticket,
+            previous: this.settings.python,
+            settings: { ...settings },
+          };
+        }
         if (this.stateFile) {
           await mkdir(dirname(this.stateFile), { recursive: true });
           const temporary = `${this.stateFile}.${randomUUID()}.tmp`;
@@ -160,6 +229,7 @@ export class LensController {
           }
         }
         this.settings = settings;
+        this.manager.setPython(settings.python);
         this.paused = false;
         await this.arm();
       } else throw new Error("Use start, status, stop or save.");
